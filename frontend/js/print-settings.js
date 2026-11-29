@@ -28,10 +28,10 @@ export function pickSheetSettings(src) {
 
 // Magnetic north lines: off at 1 km unless saved otherwise (older saves have
 // neither field)
-export function sanitizeMagnetic(d) {
+export function sanitizeMagnetic(d, defaults = DEFAULTS) {
     return {
         magneticNorth: d?.magneticNorth === true,
-        magneticSpacing: MAGNETIC_SPACINGS.includes(d?.magneticSpacing) ? d.magneticSpacing : DEFAULTS.magneticSpacing,
+        magneticSpacing: MAGNETIC_SPACINGS.includes(d?.magneticSpacing) ? d.magneticSpacing : defaults.magneticSpacing,
     };
 }
 
@@ -47,7 +47,7 @@ export function sanitizeSheetSettings(data, defaults, { orientations = ORIENTATI
         layer: effectiveLayer(LAYERS.includes(d.layer) ? d.layer : defaults.layer, scale),
         gridMode: GRID_MODES.includes(d.gridMode) ? d.gridMode : defaults.gridMode,
         gridSpacing: GRID_SPACINGS.includes(d.gridSpacing) ? d.gridSpacing : defaults.gridSpacing,
-        ...sanitizeMagnetic(d),
+        ...sanitizeMagnetic(d, defaults),
     };
 }
 

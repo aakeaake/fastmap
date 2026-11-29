@@ -1,8 +1,7 @@
 // The list of maps and which one is selected in each mode. Each entry holds
-// its settings plus its OpenLayers features: { id, mode, title, paperSize,
-// orientation, scale, layer, margin, gridMode, gridSpacing, feature,
-// labelFeature }. `mode` is the set it belongs to: 'maps' (placed by hand),
-// 'route' or 'atlas'.
+// its sheet settings (SHEET_KEYS in print-settings.js) plus { id, mode, title,
+// margin, feature, labelFeature }. `mode` is the set it belongs to: 'maps'
+// (placed by hand), 'route' or 'atlas'.
 import { DEFAULTS, MODES } from './constants.js';
 import { contentMeters, extentCenter, ring, ringCenter } from './geometry.js';
 import { makeFeatures } from './map.js';

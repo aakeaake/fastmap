@@ -14,6 +14,10 @@ test('pickSheetSettings copies only the sheet keys', () => {
     assert.deepEqual(Object.keys(picked), SHEET_KEYS);
 });
 
+test('sanitizeSheetSettings takes the magnetic spacing default from its defaults', () => {
+    assert.equal(sanitizeSheetSettings({}, { ...DEFAULTS, magneticSpacing: 2000 }).magneticSpacing, 2000);
+});
+
 test('sanitizeSheetSettings fills bad fields from the defaults', () => {
     const out = sanitizeSheetSettings(
         { paperSize: 'A9', gridMode: 'zig', gridSpacing: 7, magneticSpacing: 3 }, DEFAULTS);

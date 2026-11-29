@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { CONTROL_SUFFIX } from '../../frontend/js/print-settings.js';
 import { LANGS, STRINGS } from '../../frontend/js/strings.js';
 
 const html = readFileSync(new URL('../../frontend/index.html', import.meta.url), 'utf8');
@@ -145,4 +146,11 @@ test('the info popup credits FMI for the declination data and explains KOK', () 
     assert.match(html, /data-i18n="info\.credits"/);
     assert.match(html, /data-i18n="info\.print\.magnetic"/);
     for (const lang of ['en', 'fi']) assert.match(STRINGS[lang]['info.credits'], /Ilmatieteenlaitos.*CC BY 4\.0/);
+});
+
+test('every pane has a control for every print setting', () => {
+    for (const p of ['maps', 'cover', 'atlas']) {
+        const ids = [...Object.values(CONTROL_SUFFIX), 'MapTypeVector', 'MapTypeHint', ...(p === 'maps' ? [] : ['Overlap'])];
+        for (const suffix of ids) assert.match(html, new RegExp(`id="${p}${suffix}"`), `${p}${suffix}`);
+    }
 });

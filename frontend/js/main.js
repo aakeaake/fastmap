@@ -266,7 +266,6 @@ function panelChanged() {
     downloadedIds.delete(e.id);
     const prevLayer = e.layer;
     Object.assign(e, sanitizeSheetSettings(readControls('maps'), DEFAULTS));
-    control('maps', 'layer').value = e.layer === VECTOR_LAYER ? 'vector' : 'raster';
     updateControls('maps');
     if (e.layer !== prevLayer) baseLayer.setSource(makeBaseSource(e.layer));
     e.title = el('title').value.trim();
@@ -695,7 +694,7 @@ for (const pane of Object.keys(PANE_PREFIX)) {
     const changed = pane === 'maps' ? panelChanged : () => blockChanged(pane);
     for (const suffix of [...Object.values(CONTROL_SUFFIX), 'Overlap']) {
         const c = el(`${PANE_PREFIX[pane]}${suffix}`);
-        if (!c) continue;
+        if (!c && pane === 'maps' && suffix === 'Overlap') continue;
         c.addEventListener('change', changed);
         if (pane === 'maps') c.addEventListener('input', changed);
     }
@@ -1494,13 +1493,13 @@ el('downloadAllBtn').addEventListener('click', async () => {
 // The scale and spacing options, labelled with the language's digit grouping; the
 // selected value is kept (a fresh select shows the default)
 function formatOptions() {
-    const label = { Scale: n => `1:${formatNumber(n, locale())}`, GridSpacing: n => `${formatNumber(n, locale())} m`,
-        MagneticSpacing: n => `${formatNumber(n, locale())} m` };
+    const metres = n => `${formatNumber(n, locale())} m`;
+    const label = { Scale: n => `1:${formatNumber(n, locale())}`, GridSpacing: metres, MagneticSpacing: metres };
     const fallback = { Scale: DEFAULTS.scale, GridSpacing: DEFAULTS.gridSpacing, MagneticSpacing: DEFAULTS.magneticSpacing };
     for (const [suffix, values] of Object.entries(OPTION_VALUES)) {
         for (const p of Object.values(PANE_PREFIX)) {
             const select = el(`${p}${suffix}`);
-            const keep = select.value || String(fallback[suffix]);
+            const keep = select.options.length ? select.value : String(fallback[suffix]);
             select.replaceChildren(...values.map(n => new Option(label[suffix](n), n)));
             select.value = keep;
         }

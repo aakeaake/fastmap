@@ -2,8 +2,6 @@
 import { DEFAULTS, LAYERS, MARGIN_MAX_MM, MODES, ORIENTATIONS, PAPER_MM } from './constants.js';
 import { sanitizeSheetSettings } from './print-settings.js';
 
-export { sanitizeMagnetic } from './print-settings.js';
-
 // Margin in mm from any input: non-numbers fall back to the default,
 // numbers are clamped to 0..MARGIN_MAX_MM.
 export function parseMargin(value) {
