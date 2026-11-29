@@ -7,6 +7,7 @@ import { DEFAULTS, MODES } from './constants.js';
 import { contentMeters, extentCenter, ring, ringCenter } from './geometry.js';
 import { makeFeatures } from './map.js';
 import { readSavedLayout } from './modes.js';
+import { pickSheetSettings } from './print-settings.js';
 
 export const state = {
     maps: [],
@@ -62,16 +63,9 @@ export function serialize({ mode } = {}) {
             id: e.id,
             mode: e.mode,
             title: e.title,
-            paperSize: e.paperSize,
-            orientation: e.orientation,
-            scale: e.scale,
-            layer: e.layer,
             margin: e.margin,
             colorIdx: 0,   // kept for older saved data; there is one colour now
-            gridMode: e.gridMode,
-            gridSpacing: e.gridSpacing,
-            magneticNorth: e.magneticNorth,
-            magneticSpacing: e.magneticSpacing,
+            ...pickSheetSettings(e),
             coords: e.feature.getGeometry().getCoordinates()[0],
         })),
     };

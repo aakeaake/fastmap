@@ -2,52 +2,33 @@
 // area) and the rules for each set: its print settings, whether they changed
 // since its sheets were made, and reading saved layouts. Pure, so it runs in
 // Node tests.
-import { DEFAULTS, GRID_MODES, GRID_SPACINGS, LAYERS, MODES, ORIENTATIONS, PAPER_MM } from './constants.js';
+import { DEFAULTS, MODES, ORIENTATIONS } from './constants.js';
 import { ATLAS_OVERLAP_OPTIONS } from './atlas.js';
 import { DEFAULT_OVERLAP, OVERLAP_OPTIONS } from './cover.js';
-import { effectiveLayer } from './layer.js';
-import { parseMargin, sanitizeMagnetic, sanitizeMode, sanitizeSavedMap } from './saved.js';
+import { SHEET_KEYS, pickSheetSettings, sanitizeSheetSettings } from './print-settings.js';
+import { parseMargin, sanitizeMode, sanitizeSavedMap } from './saved.js';
 
 export { MODES, sanitizeMode };
 
 // Route orientation: best per sheet, or the same for every sheet
 export const ROUTE_ORIENTATIONS = ['auto', 'same'];
 
-const SET_FIELDS = [
-    'paperSize', 'orientation', 'scale', 'layer', 'gridMode', 'gridSpacing', 'overlapPct', 'magneticNorth', 'magneticSpacing',
-];
+const SET_FIELDS = [...SHEET_KEYS, 'overlapPct'];
 const orientationsOf = mode => (mode === 'route' ? ROUTE_ORIENTATIONS : ORIENTATIONS);
 const overlapsOf = mode => (mode === 'route' ? OVERLAP_OPTIONS : ATLAS_OVERLAP_OPTIONS);
 
 // The print settings a new route or atlas set starts with
 export function defaultSetSettings(mode) {
-    return {
-        paperSize: DEFAULTS.paperSize,
-        orientation: orientationsOf(mode)[0],
-        scale: DEFAULTS.scale,
-        layer: DEFAULTS.layer,
-        gridMode: DEFAULTS.gridMode,
-        gridSpacing: DEFAULTS.gridSpacing,
-        overlapPct: DEFAULT_OVERLAP,
-        magneticNorth: DEFAULTS.magneticNorth,
-        magneticSpacing: DEFAULTS.magneticSpacing,
-    };
+    return { ...pickSheetSettings(DEFAULTS), orientation: orientationsOf(mode)[0], overlapPct: DEFAULT_OVERLAP };
 }
 
 // Saved or typed set settings, each bad field replaced by its default
 export function sanitizeSetSettings(mode, data) {
     const d = defaultSetSettings(mode);
     if (!data || typeof data !== 'object') return d;
-    const scale = Number.isFinite(data.scale) && data.scale >= 100 && data.scale <= 2000000 ? data.scale : d.scale;
     return {
-        paperSize: PAPER_MM[data.paperSize] ? data.paperSize : d.paperSize,
-        orientation: orientationsOf(mode).includes(data.orientation) ? data.orientation : d.orientation,
-        scale,
-        layer: effectiveLayer(LAYERS.includes(data.layer) ? data.layer : d.layer, scale),
-        gridMode: GRID_MODES.includes(data.gridMode) ? data.gridMode : d.gridMode,
-        gridSpacing: GRID_SPACINGS.includes(data.gridSpacing) ? data.gridSpacing : d.gridSpacing,
+        ...sanitizeSheetSettings(data, d, { orientations: orientationsOf(mode) }),
         overlapPct: overlapsOf(mode).includes(data.overlapPct) ? data.overlapPct : d.overlapPct,
-        ...sanitizeMagnetic(data),
         // a set's made-with record also keeps the margin its sheets were sized with
         ...(Number.isFinite(data.margin) ? { margin: parseMargin(data.margin) } : {}),
         // and a route set the route it covered (route.js routeKey)
