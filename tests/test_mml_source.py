@@ -7,11 +7,9 @@ from PIL import Image
 from fastmap.services import mml_source
 from fastmap.services.mml_source import (
     Extent,
-    build_wms_url,
     fetch_wmts_mosaic,
     fetch_wmts_tile,
     pick_wmts_level,
-    render_extent_image,
     tile_range,
     wmts_resolution,
 )
@@ -46,24 +44,6 @@ def test_tile_range_known_values():
     assert OTANIEMI.maxx <= ox + (col_max + 1) * ts
     assert OTANIEMI.maxy <= oy - row_min * ts
     assert OTANIEMI.miny >= oy - (row_max + 1) * ts
-
-
-def test_build_wms_url_contains_params(monkeypatch):
-    monkeypatch.setattr(mml_source, "MML_API_KEY", "secret")
-    monkeypatch.setattr(mml_source, "MML_WMS_URL", "https://wms.example/")
-    url = build_wms_url(OTANIEMI, 2244, 3272, "maastokartta")
-    for expected in (
-        "service=WMS",
-        "version=1.1.1",
-        "request=GetMap",
-        "layers=maastokartta",
-        "srs=EPSG:3067",
-        "bbox=428100,6665230",
-        "width=2244",
-        "height=3272",
-        "api-key=secret",
-    ):
-        assert expected in url
 
 
 def test_fetch_wmts_mosaic_offline(monkeypatch):
@@ -132,21 +112,6 @@ def test_transparent_tiles_composite_to_white(monkeypatch):
     assert img.getpixel((128, 128)) == (255, 255, 255)
 
 
-def test_render_skips_wms_when_unconfigured(monkeypatch):
-    """Without MML_WMS_URL there is no WMS attempt at all."""
-    monkeypatch.setattr(mml_source, "MML_WMS_URL", "")
-    hits = []
-
-    def fake_get(url, **kw):
-        hits.append(url)
-        raise AssertionError("no HTTP expected")
-
-    monkeypatch.setattr(mml_source._session, "get", fake_get)
-    monkeypatch.setattr(mml_source, "fetch_wmts_mosaic", lambda *a, **k: "MOSAIC")
-    assert render_extent_image(OTANIEMI, 100, 100) == "MOSAIC"
-    assert not hits
-
-
 SECRET = "s3cr3t-api-key"
 
 
@@ -175,20 +140,6 @@ def test_tile_network_error_does_not_leak_api_key(monkeypatch):
         fetch_wmts_tile(x=1243, y=802, level=11, layer="maastokartta")
     assert SECRET not in str(info.value)
     assert info.value.__cause__ is None and info.value.__suppress_context__
-
-
-def test_wms_network_error_does_not_leak_api_key(monkeypatch):
-    import requests
-
-    def boom(url, **kw):
-        raise requests.ConnectionError(f"Max retries exceeded with url: {url}")
-
-    monkeypatch.setattr(mml_source, "MML_API_KEY", SECRET)
-    monkeypatch.setattr(mml_source, "MML_WMS_URL", "https://wms.example/")
-    monkeypatch.setattr(mml_source._session, "get", boom)
-    with pytest.raises(mml_source.MMLError) as info:
-        mml_source.fetch_wms_image(OTANIEMI, 100, 100)
-    assert SECRET not in str(info.value)
 
 
 # --- Retries, tested through urllib3 against a real local HTTP server ------
@@ -244,7 +195,7 @@ class _ScriptedServer:
 
 @pytest.fixture
 def mml_server(monkeypatch):
-    """Point the WMTS/WMS URLs at a scripted server; record backoff sleeps."""
+    """Point the WMTS URL at a scripted server; record backoff sleeps."""
     import urllib3.util.retry
 
     servers = []
@@ -256,7 +207,6 @@ def mml_server(monkeypatch):
         server = _ScriptedServer(script)
         servers.append(server)
         monkeypatch.setattr(mml_source, "MML_WMTS_URL", server.url + "/{layer}/{z}/{y}/{x}.png")
-        monkeypatch.setattr(mml_source, "MML_WMS_URL", server.url + "/wms")
         server.sleeps = sleeps
         return server
 
@@ -315,13 +265,6 @@ def test_rate_limit_retry_after_is_capped(mml_server):
     assert server.sleeps == [mml_source.MAX_RETRY_AFTER_S]
 
 
-def test_wms_is_retried_too(mml_server):
-    server = mml_server(_err(503), _ok())
-    img = mml_source.fetch_wms_image(OTANIEMI, 256, 256)
-    assert img.size == (256, 256)
-    assert server.hits == 2
-
-
 def test_dropped_connection_is_retried(mml_server):
     """A reset / RemoteDisconnected mid-request is transient: retry it."""
     server = mml_server((None, {}, 0), _ok())
@@ -342,16 +285,12 @@ def _leaks(record) -> bool:
     return any(SECRET in text for text in texts)
 
 
-@pytest.mark.parametrize("fetch", ["tile", "wms"])
-def test_retry_logs_do_not_leak_api_key(mml_server, caplog, fetch):
+def test_retry_logs_do_not_leak_api_key(mml_server, caplog):
     """urllib3 logs the request URL (query string and API key included) when
     it retries a broken connection (WARNING) and for every request (DEBUG)."""
     caplog.set_level(logging.DEBUG)  # every logger, every level
     server = mml_server((None, {}, 0), _ok())
-    if fetch == "tile":
-        _tile()
-    else:
-        mml_source.fetch_wms_image(OTANIEMI, 256, 256)
+    _tile()
     assert server.hits == 2
     urllib3_records = [r for r in caplog.records if r.name.startswith("urllib3")]
     assert any("Retrying" in r.getMessage() for r in urllib3_records)
@@ -512,11 +451,11 @@ def _tiles_for(extent, width_px):
 
 
 def test_connection_pool_fits_all_concurrent_mml_requests():
-    """Tile downloads (shared pool) plus WMS requests (one per render worker)."""
+    """Tile downloads (shared pool) plus the preview proxy's tiles."""
     from fastmap.core import config
 
     adapter = mml_source._session.get_adapter("https://avoin-karttakuva.maanmittauslaitos.fi/")
-    assert adapter._pool_maxsize >= config.TILE_FETCH_WORKERS + config.RENDER_WORKERS
+    assert adapter._pool_maxsize > config.TILE_FETCH_WORKERS
     assert mml_source._tile_pool._max_workers == config.TILE_FETCH_WORKERS
 
 

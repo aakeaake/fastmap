@@ -19,7 +19,7 @@ def _fake_render(extent, width_px, height_px, layer="maastokartta"):
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
     """Patch the raster source; everything downstream runs for real."""
-    monkeypatch.setattr("fastmap.services.pdf_generator.render_extent_image", _fake_render)
+    monkeypatch.setattr("fastmap.services.pdf_generator.fetch_wmts_mosaic", _fake_render)
 
 
 def test_health():
@@ -321,7 +321,7 @@ def test_async_job_error_does_not_leak_key(monkeypatch):
 
     # Undo the autouse raster fake so the real tile fetcher runs
     monkeypatch.setattr(
-        "fastmap.services.pdf_generator.render_extent_image", mml_source.render_extent_image
+        "fastmap.services.pdf_generator.fetch_wmts_mosaic", mml_source.fetch_wmts_mosaic
     )
     monkeypatch.setattr(mml_source, "MML_API_KEY", "test-key")
     monkeypatch.setattr(mml_source._session, "get", boom)
@@ -461,7 +461,7 @@ def test_download_while_pending_is_409_and_keeps_the_job(monkeypatch):
         gate.wait(5)
         return Image.new("RGB", (width_px, height_px), (255, 0, 0))
 
-    monkeypatch.setattr("fastmap.services.pdf_generator.render_extent_image", slow_render)
+    monkeypatch.setattr("fastmap.services.pdf_generator.fetch_wmts_mosaic", slow_render)
     job_id = client.post("/generate-map-async", json=_single_payload()).json()["job_id"]
     assert client.get(f"/map-download/{job_id}").status_code == 409
     gate.set()
@@ -669,3 +669,56 @@ def test_magnetic_defaults():
 
     req = MapRequest(center_x=430000, center_y=6668000, scale=20000)
     assert (req.magnetic_north, req.magnetic_spacing_m) == (False, 1000)
+
+
+@pytest.mark.parametrize("output", [None, "zip"])
+def test_failed_render_leaves_no_temp_files(tmp_path, monkeypatch, output):
+    import tempfile
+
+    from fastmap.services.mml_source import MMLError
+
+    def mml_down(*a, **kw):
+        raise MMLError("MML down")
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr("fastmap.services.pdf_generator.fetch_wmts_mosaic", mml_down)
+    if output is None:
+        resp = client.post("/generate-map", json=_single_payload())
+    else:
+        body = {"output": output, "maps": [_single_payload(), _single_payload()]}
+        resp = client.post("/generate-maps-batch", json=body)
+    assert resp.status_code == 502
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        '"bbox": {"minx": NaN, "miny": 6670000, "maxx": 385000, "maxy": 6677000}',
+        '"center_x": 385000, "center_y": 6672000, "gpx_routes": [[[Infinity, 1], [2, 3]]]',
+        '"center_x": 385000, "center_y": 6672000, "gpx_waypoints": [{"x": NaN, "y": 1}]',
+    ],
+)
+def test_nan_and_infinity_are_422(fields):
+    # Python's JSON reader accepts these literals; the request must not
+    body = '{"scale": 50000, ' + fields + "}"
+    resp = client.post("/generate-map", content=body, headers={"Content-Type": "application/json"})
+    assert resp.status_code == 422
+
+
+def test_light_endpoints_never_wait_for_the_thread_pool():
+    """Plain ``def`` endpoints share a 40-thread pool with the tile proxy,
+    whose requests can each wait ~30 s on a slow MML."""
+    import inspect
+
+    from fastmap.api import routes
+
+    for fn in (
+        routes.health,
+        routes.map_status,
+        routes.map_download,
+        routes.generate_map_async,
+        routes.generate_maps_batch_async,
+        routes.get_attribution,
+    ):
+        assert inspect.iscoroutinefunction(fn), fn.__name__

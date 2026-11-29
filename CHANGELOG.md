@@ -5,10 +5,24 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 ## Unreleased
 
 ### Changed
+- The Docker image installs the dependency versions in `uv.lock`, the ones
+  CI tests, hash-checked; before, every build took the newest releases.
+- Status checks, downloads, the health check and starting a PDF no longer
+  wait behind map preview tiles, so a slow MML no longer stalls them.
+- Removed the WMS path for MML contract licences (`MML_WMS_URL`); FastMap
+  uses the open WMTS tiles only.
 - The route is kept as one object (name, lines, waypoints, and whether it
   is a GPS track) instead of separate pieces, and the saved route records
   `track: true/false` instead of where it came from. Routes saved earlier
   load as before.
+
+### Fixed
+- A PDF download survives a status check that fails on its own (a phone
+  changing networks, a brief proxy error); only 3 failures in a row end it.
+- A render that fails no longer leaves an empty temp file behind.
+- `NaN` and `Infinity` in a request are refused with a 422 instead of
+  failing the render with a 500. Validation errors no longer echo each bad
+  input back.
 
 ## 0.3.0 — 2026-11-29
 

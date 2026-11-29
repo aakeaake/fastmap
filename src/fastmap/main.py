@@ -3,7 +3,10 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from fastmap import __version__
@@ -51,6 +54,15 @@ async def log_requests(request: Request, call_next):
         resp.status_code,
     )
     return resp
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's own 422, without echoing each bad input back: a NaN or
+    Infinity in the body cannot be written as JSON, which turned the 422
+    into a 500."""
+    errors = [{k: v for k, v in err.items() if k != "input"} for err in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
 
 app.include_router(router)

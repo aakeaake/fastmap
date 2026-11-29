@@ -44,7 +44,7 @@ src/fastmap/
 ├── schemas/               Pydantic request models + validation
 ├── services/
 │   ├── print_layout.py    Pure maths: paper sizes, extents, pixel dims
-│   ├── mml_source.py      MML WMTS tile stitching (open data) + optional WMS
+│   ├── mml_source.py      MML WMTS tile stitching (open data)
 │   └── pdf_generator.py   ReportLab page composition, grid lines, text overlays
 └── core/config.py         Env-based configuration
 ```
@@ -86,7 +86,7 @@ The browser never sees the MML API key: preview tiles are proxied through
 ## MML open-data service notes
 
 * The free "Karttakuva avoin" service is **WMTS-only** (WMS GetMap requires a
-  contract licence; set `MML_WMS_URL` in `.env` if you have one).
+  contract licence), so FastMap stitches WMTS tiles.
 * The `ETRS-TM35FIN` matrix set is served at levels 0–13
   (resolution 8192 m/px → 1 m/px); FastMap caps rendering accordingly.
 * Areas outside Finland's map coverage render as blank white — e.g. a bbox
@@ -279,8 +279,8 @@ To add a language (say Swedish, `sv`):
 uv run pytest
 ```
 
-Unit tests cover the scale/pixel maths, WMTS tile-index geometry, WMS URL
-building and offline PDF generation; no network access is needed for the test
+Unit tests cover the scale/pixel maths, WMTS tile-index geometry and offline
+PDF generation; no network access is needed for the test
 suite. The GPX test uses `pdftoppm` (`poppler-utils`).
 
 Frontend logic that needs no browser (paper geometry, saved-data checks,

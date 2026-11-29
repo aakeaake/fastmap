@@ -121,3 +121,37 @@ test('server messages lose their final full stop', async () => {
     const e = await caught(runJob('/x', {}, { fetch: failed.fetch, sleep: async () => {} }));
     assert.equal(e.message, 'Tile fetch failed');
 });
+
+test('runJob rides out a status check that fails on its own', async () => {
+    const done = response(200, { status: 'done', download_url: '/d', filename: 'a.pdf' });
+    let offline = 1;   // the first check never reaches the server
+    // 2 failures, an answer, 1 failure: never 3 in a row
+    const routes = fakeFetch({
+        '/x': [response(200, { job_id: 'j' })],
+        '/map-status/j': [response(502), response(200, { status: 'pending' }), response(503), done],
+        '/d': [response(200, {}, 'PDF')],
+    });
+    const fetch = async (url, init) => {
+        if (url === '/map-status/j' && offline-- > 0) throw new TypeError('Failed to fetch');
+        return routes.fetch(url, init);
+    };
+    const result = await runJob('/x', {}, { fetch, sleep: async () => {} });
+    assert.equal(result.blob, 'PDF');
+});
+
+test('runJob gives up after 3 failed status checks in a row, at once on 404', async () => {
+    const failing = fakeFetch({ '/x': [response(200, { job_id: 'j' })], '/map-status/j': [response(503)] });
+    await caught(runJob('/x', {}, { fetch: failing.fetch, sleep: async () => {} }));
+    assert.equal(failing.calls.filter(([url]) => url === '/map-status/j').length, 3);
+
+    const gone = fakeFetch({ '/x': [response(200, { job_id: 'j' })], '/map-status/j': [response(404)] });
+    const e = await caught(runJob('/x', {}, { fetch: gone.fetch, sleep: async () => {} }));
+    assert.deepEqual(e.params, { status: 404 });
+    assert.equal(gone.calls.filter(([url]) => url === '/map-status/j').length, 1);
+
+    const offline = async url => {
+        if (url === '/x') return response(200, { job_id: 'j' });
+        throw new TypeError('Failed to fetch');
+    };
+    await assert.rejects(runJob('/x', {}, { fetch: offline, sleep: async () => {} }), /Failed to fetch/);
+});
