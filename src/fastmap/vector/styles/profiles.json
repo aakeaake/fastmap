@@ -1,5 +1,5 @@
 {
- "note": "How maastokartta.json is drawn at each print scale. px_mm is the paper size of one style pixel (line widths, icons, spacing); zoom_offset is added to the scale's style zoom; text_scale and halo_scale multiply text sizes and halo widths on top of px_mm. overrides are per-layer style overrides: visibility, minzoom, maxzoom, filter (ANDed with the layer's own), paint, layout, line-width-scale and line-width-add (px, applied after scale). \"note\" and \"notes\" fields are explanations only.",
+ "note": "How topographic.json is drawn at each print scale. px_mm is the paper size of one style pixel (line widths, icons, spacing); zoom_offset is added to the scale's style zoom; text_scale and halo_scale multiply text sizes and halo widths on top of px_mm. overrides are per-layer style overrides: visibility, minzoom, maxzoom, filter (ANDed with the layer's own), paint, layout, line-width-scale and line-width-add (px, applied after scale). \"note\" and \"notes\" fields are explanations only.",
  "25000": {
   "tile_level": 12,
   "px_mm": 0.115,

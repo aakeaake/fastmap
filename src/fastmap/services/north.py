@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 from math import floor
 
-from fastmap.services.eranto import declination_at
+from fastmap.services.declination import declination_at
 from fastmap.services.tm35 import convergence
 
 

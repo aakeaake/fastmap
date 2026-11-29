@@ -762,7 +762,7 @@ def test_multi_pdf_passes_course_kwargs(tmp_path, monkeypatch):
     assert "Torni" in _pdf_text(out)
 
 
-# --- Total correction (kok.) and magnetic north lines --------------------------
+# --- Total correction (KOK) and magnetic north lines ---------------------------
 
 _MN_EXT = Extent(428100, 6665230, 431900, 6670770)
 

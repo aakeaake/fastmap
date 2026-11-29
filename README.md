@@ -322,6 +322,6 @@ the required attribution.
 Magnetic declination: [Finnish Meteorological Institute
 (Ilmatieteenlaitos)](https://www.ilmatieteenlaitos.fi/eranto-suomessa),
 "Suomen erantohila" 2026, licensed CC BY 4.0, bundled unchanged as
-`src/fastmap/services/eranto_2026.csv`. The app credits it in the info
+`src/fastmap/services/fmi_declination_2026.csv`. The app credits it in the info
 popup. The values are moved forward with each point's yearly change;
 replace the file with a newer one about every five years.

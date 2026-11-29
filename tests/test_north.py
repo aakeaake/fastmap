@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from fastmap.services.eranto import declination_at
+from fastmap.services.declination import declination_at
 from fastmap.services.north import decimal_year, format_correction, total_correction
 from fastmap.services.tm35 import convergence
 

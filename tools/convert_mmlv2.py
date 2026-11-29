@@ -1,6 +1,6 @@
 """Record of the one-time import of MaRaSu/mmlv2 into fastmap's vector style.
 
-NOTE: src/fastmap/vector/styles/maastokartta.json is fastmap's own style now and is
+NOTE: src/fastmap/vector/styles/topographic.json is fastmap's own style now and is
 edited by hand. This script only documents how it was first derived from the upstream
 MaRaSu/mmlv2 MapLibre style (at the commit in UPSTREAM_REF). Re-running it would discard
 every edit made to the style since, so it refuses to overwrite an existing OUT file
