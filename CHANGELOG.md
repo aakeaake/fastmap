@@ -31,6 +31,13 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
   ("Route changed — the maps still follow the old one") and offers Update.
 
 ### Changed
+- Long GPS tracks are simplified on import: points are dropped wherever the
+  line stays within 1 m of the recorded track (0.1 mm on paper at
+  1:10 000). A 10-hour watch track of 36 000 points keeps about 1 400, so
+  it saves, draws and prints quickly. Tracks saved earlier are simplified
+  when they load; drawn routes and GPX routes keep every point.
+- Dragging the route's colour or opacity saves when the drag ends, not on
+  every step.
 - PDFs with many GPX waypoints are smaller and faster: waypoints that fall
   outside a page are no longer drawn on it. Waypoint names from saved routes
   are trimmed like imported ones.

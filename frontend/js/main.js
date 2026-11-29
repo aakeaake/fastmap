@@ -24,7 +24,9 @@ import { routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
 import { extend } from 'ol/extent.js';
 import { buildPayload, gpxRoutes, readRouteFeatures } from './payload.js';
 import { COURSE_MAX_POINTS, courseable, effectiveLook } from './course.js';
-import { ROUTE_KEY, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, toGpx } from './route.js';
+import {
+    ROUTE_KEY, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, simplifyTrack, toGpx,
+} from './route.js';
 import {
     DEFAULT_STYLE, ROUTE_STYLE_KEY, lookWidthMm, parseWidthMm, rgba, sanitizeRouteStyle, screenWidthPx,
 } from './route-style.js';
@@ -987,10 +989,13 @@ el('gpxRemoveBtn').addEventListener('click', removeRoute);
 // --- Route style ----------------------------------------------------------------
 // The card's "On printouts" fields. A change applies at once to the map, the
 // preview strip, the route button, the saved style and the next PDF.
-function setRouteStyle(patch) {
+// `save: false` only redraws, for each step of a colour or opacity drag; the
+// drag's end (its change event) saves
+function setRouteStyle(patch, { save = true } = {}) {
     routeStyle = sanitizeRouteStyle({ ...routeStyle, ...patch });
     renderLook();
     renderRouteColor();
+    if (!save) return;
     try { localStorage.setItem(ROUTE_STYLE_KEY, JSON.stringify(routeStyle)); } catch { /* ignore */ }
     saveRoute();   // the route also keeps its show choice (older versions read it)
     renderCover();
@@ -1055,11 +1060,14 @@ el('gpxShow').addEventListener('change', () => setRouteStyle({ show: el('gpxShow
 for (const id of ['gpxLookLine', 'gpxLookCourse']) {
     el(id).addEventListener('change', () => setRouteStyle({ look: el(id).value }));
 }
-el('gpxColor').addEventListener('input', () => setRouteStyle({ color: el('gpxColor').value }));
-el('gpxOpacity').addEventListener('input', () => {
-    setRouteStyle({ opacity: Number(el('gpxOpacity').value) });
-    el('gpxOpacityVal').textContent = `${routeStyle.opacity} %`;
-});
+for (const type of ['input', 'change']) {
+    const save = type === 'change';
+    el('gpxColor').addEventListener(type, () => setRouteStyle({ color: el('gpxColor').value }, { save }));
+    el('gpxOpacity').addEventListener(type, () => {
+        setRouteStyle({ opacity: Number(el('gpxOpacity').value) }, { save });
+        el('gpxOpacityVal').textContent = `${routeStyle.opacity} %`;
+    });
+}
 // The Width field sets the width of the look in use: each look keeps its own
 const widthPatch = mm => (shownLook() === 'course' ? { courseWidthMm: mm } : { widthMm: mm });
 // While typing, only a readable number applies; leaving the field settles it
@@ -1367,7 +1375,17 @@ gpxInput.addEventListener('change', () => {
     try { style = JSON.parse(localStorage.getItem(ROUTE_STYLE_KEY)); } catch { /* ignore */ }
     routeStyle = sanitizeRouteStyle(style, saved?.showOnPrint ?? true);
     writeStyleForm();
-    if (saved) setRoute(saved.name, saved.lines, { source: saved.source, waypoints: saved.waypoints });
+    if (saved) {
+        // Tracks saved before they were simplified on import are simplified
+        // now; sheets made along the full track still follow this one
+        const lines = simplifyTrack(saved.source, saved.lines);
+        setRoute(saved.name, lines, { source: saved.source, waypoints: saved.waypoints });
+        const made = state.madeWith.route;
+        if (lines !== saved.lines && made?.routeKey === routeKey(saved.lines)) {
+            state.madeWith.route = { ...made, routeKey: routeKey(lines) };
+            persist();
+        }
+    }
     setRouteStyle({});
 })();
 
