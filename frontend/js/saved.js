@@ -20,8 +20,6 @@ function isRing(c) {
         p => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
 }
 
-// One saved map -> { settings, coords }, or null when it cannot be trusted.
-// Optional fields fall back to defaults; required ones reject the map.
 // Magnetic north lines: off at 1 km unless saved otherwise (older saves have
 // neither field)
 export function sanitizeMagnetic(d) {
@@ -31,6 +29,8 @@ export function sanitizeMagnetic(d) {
     };
 }
 
+// One saved map -> { settings, coords }, or null when it cannot be trusted.
+// Optional fields fall back to defaults; required ones reject the map.
 export function sanitizeSavedMap(m) {
     if (!m || typeof m !== 'object') return null;
     if (!isRing(m.coords)) return null;

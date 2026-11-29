@@ -1,6 +1,6 @@
 // FastMap UI: wires the map, the map list, the panes and PDF downloads.
 import {
-    DEFAULTS, GRID_MODES, HINT_KEY, MAGNETIC_SPACINGS, PAPER_MM, STORAGE_KEY, VECTOR_LAYER, VECTOR_SCALES,
+    DEFAULTS, GRID_MODES, HINT_KEY, PAPER_MM, STORAGE_KEY, VECTOR_LAYER, VECTOR_SCALES,
 } from './constants.js';
 import { centerToShow, containsExtent, contentMeters, visibleCenter as visibleCenterOf, visibleExtent } from './geometry.js';
 import { applyTranslations, getLang, locale, onLangChange, setLang, t } from './i18n.js';
@@ -27,7 +27,7 @@ import { ROUTE_KEY, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serial
 import {
     DEFAULT_STYLE, ROUTE_STYLE_KEY, lookWidthMm, parseWidthMm, rgba, sanitizeRouteStyle, screenWidthPx,
 } from './route-style.js';
-import { parseMargin } from './saved.js';
+import { parseMargin, sanitizeMagnetic } from './saved.js';
 import { formatNumber } from './format.js';
 import { createSheet } from './sheet.js';
 import {
@@ -301,9 +301,10 @@ function panelChanged() {
     e.gridMode = GRID_MODES.includes(el('gridMode').value) ? el('gridMode').value : 'off';
     e.gridSpacing = parseInt(el('gridSpacing').value, 10) || 1000;
     el('gridSpacing').disabled = e.gridMode === 'off';
-    e.magneticNorth = el('magnetic').checked;
-    e.magneticSpacing = MAGNETIC_SPACINGS.includes(Number(el('magneticSpacing').value))
-        ? Number(el('magneticSpacing').value) : DEFAULTS.magneticSpacing;
+    Object.assign(e, sanitizeMagnetic({
+        magneticNorth: el('magnetic').checked,
+        magneticSpacing: Number(el('magneticSpacing').value),
+    }));
     el('magneticSpacing').disabled = !e.magneticNorth;
     placeEntry(e);
     renderList();
@@ -1017,23 +1018,23 @@ el('gpxRemoveBtn').addEventListener('click', removeRoute);
 // preview strip, the route button, the saved style and the next PDF.
 function setRouteStyle(patch) {
     routeStyle = sanitizeRouteStyle({ ...routeStyle, ...patch });
-    applyRouteLook();
+    renderLook();
     renderRouteColor();
     try { localStorage.setItem(ROUTE_STYLE_KEY, JSON.stringify(routeStyle)); } catch { /* ignore */ }
     saveRoute();   // the route also keeps its show choice (older versions read it)
     renderCover();
 }
 
-// The look the card shows: the route's look, or the chosen one when there is no route yet
-const shownLook = () => (routeLines().length ? routeLook() : routeStyle.look);
+// The look the card shows and the map draws: the route's look (line when it
+// cannot be a course), or the chosen one when there is no route yet
+const shownLook = (route = currentRoute()) => (route.lines.length ? effectiveLook(routeStyle.look, route) : routeStyle.look);
 
-// The map layers and the card's preview draw the look in effect (line when
-// the route cannot be a course), each look with its own width
-function applyRouteLook() {
+// The map layers and the card's preview draw the look in effect, each look
+// with its own width
+function applyRouteLook(look) {
     const { color, opacity } = routeStyle;
-    const look = shownLook();
     const px = screenWidthPx(lookWidthMm(routeStyle, look));
-    gpxLayer.setStyle(routeLayerStyle(rgba(color, opacity), px, routeLook()));
+    gpxLayer.setStyle(routeLayerStyle(rgba(color, opacity), px, look));
     waypointLayer.setStyle(waypointLayerStyle(rgba(color, opacity), px));
     const preview = el('routePreview');
     preview.toggleAttribute('data-course', look === 'course');
@@ -1048,9 +1049,9 @@ function applyRouteLook() {
 }
 
 // The Width field shows the width of the look in use
-function writeWidthField() {
+function writeWidthField(look = shownLook()) {
     // In the language's decimal mark ("1,1" in Finnish); either mark is read
-    el('gpxWidth').value = formatNumber(lookWidthMm(routeStyle, shownLook()), locale(), { maximumFractionDigits: 1 });
+    el('gpxWidth').value = formatNumber(lookWidthMm(routeStyle, look), locale(), { maximumFractionDigits: 1 });
 }
 
 // The Line / Course choice: Course is offered when the route can be one;
@@ -1064,8 +1065,9 @@ function renderLook() {
     note.hidden = ok;
     note.textContent = ok ? '' : route.source === 'trk'
         ? t('gpx.courseTrack') : t('gpx.courseTooMany', { max: COURSE_MAX_POINTS });
-    applyRouteLook();
-    if (document.activeElement !== el('gpxWidth')) writeWidthField();
+    const look = shownLook(route);
+    applyRouteLook(look);
+    if (document.activeElement !== el('gpxWidth')) writeWidthField(look);
 }
 
 // The fields show the style in use (at start, and a width made valid)
@@ -1080,7 +1082,7 @@ function writeStyleForm() {
 
 el('gpxShow').addEventListener('change', () => setRouteStyle({ show: el('gpxShow').checked }));
 for (const id of ['gpxLookLine', 'gpxLookCourse']) {
-    el(id).addEventListener('change', () => { setRouteStyle({ look: el(id).value }); renderLook(); });
+    el(id).addEventListener('change', () => setRouteStyle({ look: el(id).value }));
 }
 el('gpxColor').addEventListener('input', () => setRouteStyle({ color: el('gpxColor').value }));
 el('gpxOpacity').addEventListener('input', () => {

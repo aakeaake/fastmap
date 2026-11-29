@@ -78,15 +78,17 @@ export function serializeRoute({ name, lines, showOnPrint, source, waypoints }) 
 }
 
 const SOURCES = ['drawn', 'rte', 'wpt', 'trk'];
-const MAX_WAYPOINTS = 500;
+const MAX_WAYPOINTS = 500; // the API's limits, as in schemas/map_request.py
+const WAYPOINT_NAME_MAX = 40;
 
-// Saved waypoints: each needs finite x, y; names up to 40 characters
-function sanitizeWaypoints(list) {
+// Waypoints from a GPX file or saved data: each needs finite x, y; at most
+// 500, names trimmed to 40 characters
+export function sanitizeWaypoints(list) {
     if (!Array.isArray(list)) return [];
     return list
         .filter(w => w && typeof w === 'object' && Number.isFinite(w.x) && Number.isFinite(w.y))
         .slice(0, MAX_WAYPOINTS)
-        .map(w => ({ x: w.x, y: w.y, name: typeof w.name === 'string' ? w.name.slice(0, 40) : '' }));
+        .map(w => ({ x: w.x, y: w.y, name: typeof w.name === 'string' ? w.name.trim().slice(0, WAYPOINT_NAME_MAX) : '' }));
 }
 
 const isPoint = p => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);

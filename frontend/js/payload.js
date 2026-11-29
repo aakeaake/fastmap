@@ -1,5 +1,7 @@
 // Request bodies for the PDF endpoints. Pure: features are duck-typed
 // (anything with getGeometry() whose geometry has getType/getCoordinates).
+import { DEFAULTS } from './constants.js';
+import { sanitizeWaypoints } from './route.js';
 import { mmToPt, parseWidthMm } from './route-style.js';
 
 export function bboxOf([minx, miny, maxx, maxy]) {
@@ -23,8 +25,6 @@ export function gpxRoutes(features) {
         .filter(line => line.length >= 2);
 }
 
-const MAX_WAYPOINTS = 500;
-const NAME_MAX = 40;
 const typeOf = f => f.getGeometry()?.getType();
 
 // What a GPX file holds, as the route: { source, lines, waypoints }, or null
@@ -43,11 +43,10 @@ export function readRouteFeatures(features) {
     const source = routes.length ? 'rte' : 'trk';
     const lines = gpxRoutes(routes.length ? routes : tracks);
     if (!lines.length) return null;
-    const waypoints = points.slice(0, MAX_WAYPOINTS).map(f => {
+    const waypoints = sanitizeWaypoints(points.map(f => {
         const [x, y] = xy(f);
-        const name = f.get('name');
-        return { x, y, name: typeof name === 'string' ? name.trim().slice(0, NAME_MAX) : '' };
-    });
+        return { x, y, name: f.get('name') };
+    }));
     return { source, lines, waypoints };
 }
 
@@ -70,7 +69,7 @@ export function buildPayload(entry, extent, shared) {
         grid_mode: entry.gridMode,
         grid_spacing_m: entry.gridSpacing,
         magnetic_north: entry.magneticNorth === true,
-        magnetic_spacing_m: entry.magneticSpacing ?? 1000,
+        magnetic_spacing_m: entry.magneticSpacing ?? DEFAULTS.magneticSpacing,
     };
     if (shared.dpi) payload.dpi = parseInt(shared.dpi, 10);
     if (shared.zoomLevel) payload.zoom_level = parseInt(shared.zoomLevel, 10);

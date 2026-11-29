@@ -47,6 +47,7 @@ from fastmap.services.print_layout import (
 )
 from fastmap.services.route_draw import draw_route
 from fastmap.vector import VECTOR_SCALES, render_vector_map
+from fastmap.vector.draw import MapFrame
 
 # See the module docstring. With the rl_accel C extension (a dependency)
 # ASCII85 is cheap (~0.08 s per A4 map), so this is about file size:
@@ -94,6 +95,7 @@ _GRID_COLOR = Color(0.35, 0.35, 0.35)
 # blue so the black magnetic lines stand out against the map
 _GRID_BLUE = Color(0x6F / 255, 0xA8 / 255, 0xE6 / 255)
 _MAGNETIC_COLOR = black
+_LINE_PT = 0.3  # grid and magnetic north lines
 # Labels go in the margin, outside the map, when it is at least this wide;
 # in a narrower margin they fall back to inside the map edges.
 LABEL_MIN_MARGIN_MM = 3.0
@@ -172,10 +174,10 @@ def _draw_grid_lines(
     mode: str,
     spacing_m: int,
     margin_mm: float,
-    color: Color = _GRID_COLOR,
-    label_color: Color = _LABEL_COLOR,
+    color: Color | None = None,
 ) -> None:
-    """Draw thin grid lines (grey unless ``color``) over the map content area."""
+    """Draw thin grid lines over the map content area: grey lines and black
+    labels, or both in ``color``."""
     if mode == "off":
         return
     show_coords = mode in ("vertical_coords", "full_coords")
@@ -195,8 +197,8 @@ def _draw_grid_lines(
     )
 
     c.saveState()
-    c.setStrokeColor(color)
-    c.setLineWidth(0.3)
+    c.setStrokeColor(color or _GRID_COLOR)
+    c.setLineWidth(_LINE_PT)
     for _, px in xs:  # vertical lines (south-north)
         c.line(px, y0, px, y0 + h)
     for _, py in ys:  # horizontal lines (west-east) - full grid only
@@ -207,7 +209,7 @@ def _draw_grid_lines(
     if not show_coords:
         return
     font, size = _LABEL_FONT, _LABEL_SIZE
-    c.setFillColor(label_color)
+    c.setFillColor(color or _LABEL_COLOR)
     c.setFont(font, size)
     gap = 1 * mm  # minimum clear space between neighbouring labels
     outside = margin_mm >= LABEL_MIN_MARGIN_MM
@@ -274,32 +276,21 @@ def _draw_magnetic_lines(
     # u is the ground coordinate across the lines; each line is u = k * spacing
     corners = [(x, y) for x in (extent.minx, extent.maxx) for y in (extent.miny, extent.maxy)]
     us = [x * ct - y * st for x, y in corners]
-    k0, k1 = math.ceil(min(us) / spacing_m), math.floor(max(us) / spacing_m)
-    # the line u = k*s runs along (sin t, cos t) through (k*s*cos t, -k*s*sin t);
-    # draw it far enough both ways to cross the whole extent
-    reach = math.hypot(extent.maxx - extent.minx, extent.maxy - extent.miny)
-    cx, cy = (extent.minx + extent.maxx) / 2, (extent.miny + extent.maxy) / 2
-    sx = w / (extent.maxx - extent.minx)
-    sy = h / (extent.maxy - extent.miny)
+    # the line u runs along (sin t, cos t); start from its point nearest the
+    # extent centre (v along the lines) and draw far enough both ways to cross it
+    cx, cy = extent.center
+    v = cx * st + cy * ct
+    reach = math.hypot(extent.width_m, extent.height_m)
+    frame = MapFrame(extent, x0, y0, w, h)
 
-    def paper(gx: float, gy: float) -> tuple[float, float]:
-        return x0 + (gx - extent.minx) * sx, y0 + (gy - extent.miny) * sy
-
-    c.saveState()
-    clip = c.beginPath()
-    clip.rect(x0, y0, w, h)
-    c.clipPath(clip, stroke=0, fill=0)
-    c.setStrokeColor(_MAGNETIC_COLOR)
-    c.setLineWidth(0.3)
-    for k in range(k0, k1 + 1):
-        u = k * spacing_m
-        # the point of the line nearest the extent centre, then out both ways
-        v = cx * st + cy * ct  # coordinate along the lines
-        px, py = u * ct + v * st, -u * st + v * ct
-        a = paper(px - reach * st, py - reach * ct)
-        b = paper(px + reach * st, py + reach * ct)
-        c.line(a[0], a[1], b[0], b[1])
-    c.restoreState()
+    with frame.clipped(c):
+        c.setStrokeColor(_MAGNETIC_COLOR)
+        c.setLineWidth(_LINE_PT)
+        for u in _grid_values(min(us), max(us), spacing_m):
+            px, py = u * ct + v * st, -u * st + v * ct
+            a = frame.to_pt(px - reach * st, py - reach * ct)
+            b = frame.to_pt(px + reach * st, py + reach * ct)
+            c.line(a[0], a[1], b[0], b[1])
 
 
 def _render_raster(extent, page_w_mm, margin_mm, dpi, zoom_level, layer):
@@ -393,10 +384,9 @@ def _draw_page(
     draw_map(c, x0, y0, w, h)
 
     when = when or datetime.now(_LOCAL_TZ).date()
-    angle = total_correction((extent.minx + extent.maxx) / 2, (extent.miny + extent.maxy) / 2, when)
+    angle = total_correction(*extent.center, when)
 
     # optional grid lines, blue when magnetic north lines are on too
-    blue = {"color": _GRID_BLUE, "label_color": _GRID_BLUE} if magnetic_north else {}
     _draw_grid_lines(
         c,
         extent,
@@ -407,7 +397,7 @@ def _draw_page(
         mode=grid_mode,
         spacing_m=grid_spacing_m,
         margin_mm=margin_mm,
-        **blue,
+        color=_GRID_BLUE if magnetic_north else None,
     )
     if magnetic_north and angle is not None:  # no lines without a known angle
         _draw_magnetic_lines(c, extent, x0, y0, w, h, angle_deg=angle, spacing_m=magnetic_spacing_m)

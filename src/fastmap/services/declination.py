@@ -24,6 +24,7 @@ _FILE = "fmi_declination_2026.csv"
 _STEP = 12000  # metres between grid points
 _E0, _N0 = 62000, 6600000  # south-west corner of the grid's lattice
 _NEAREST_MAX_M = 25000
+_REACH = _NEAREST_MAX_M // _STEP  # grid steps a 25 km radius can span
 _FRESH_YEARS = 5
 
 
@@ -48,18 +49,17 @@ def _filled() -> dict[tuple[int, int], tuple[float, float]]:
     Interpolating over these keeps values continuous past the coast and
     borders instead of jumping to whichever data point is nearest."""
     grid = _grid()
-    reach = _NEAREST_MAX_M // _STEP
     filled = dict(grid)
     candidates = {
         (e + di * _STEP, n + dj * _STEP)
         for e, n in grid
-        for di in range(-reach, reach + 1)
-        for dj in range(-reach, reach + 1)
+        for di in range(-_REACH, _REACH + 1)
+        for dj in range(-_REACH, _REACH + 1)
     }
     for e, n in candidates - grid.keys():
         total = d_sum = c_sum = 0.0
-        for di in range(-reach, reach + 1):
-            for dj in range(-reach, reach + 1):
+        for di in range(-_REACH, _REACH + 1):
+            for dj in range(-_REACH, _REACH + 1):
                 key = (e + di * _STEP, n + dj * _STEP)
                 dist = hypot(di * _STEP, dj * _STEP)
                 if key in grid and dist <= _NEAREST_MAX_M:
@@ -74,8 +74,9 @@ def _filled() -> dict[tuple[int, int], tuple[float, float]]:
 def _near_data(x: float, y: float, i: int, j: int) -> bool:
     """Is any data point within 25 km of (x, y), in lattice cell (i, j)?"""
     grid = _grid()
-    for di in range(-2, 4):
-        for dj in range(-2, 4):
+    # a point in cell i lies between lattice columns i and i + 1
+    for di in range(-_REACH, _REACH + 2):
+        for dj in range(-_REACH, _REACH + 2):
             key = (_E0 + (i + di) * _STEP, _N0 + (j + dj) * _STEP)
             if key in grid and hypot(key[0] - x, key[1] - y) <= _NEAREST_MAX_M:
                 return True

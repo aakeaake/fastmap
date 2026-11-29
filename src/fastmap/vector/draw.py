@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
@@ -71,6 +73,18 @@ class MapFrame:
             self.x0 + (x - self.extent.minx) * self.sx,
             self.y0 + (y - self.extent.miny) * self.sy,
         )
+
+    @contextmanager
+    def clipped(self, c: Canvas) -> Iterator[None]:
+        """Draw inside the frame only; graphics state is restored afterwards."""
+        c.saveState()
+        clip = c.beginPath()
+        clip.rect(self.x0, self.y0, self.w, self.h)
+        c.clipPath(clip, stroke=0, fill=0)
+        try:
+            yield
+        finally:
+            c.restoreState()
 
     def geom_to_pt(self, geom: BaseGeometry | np.ndarray) -> BaseGeometry | np.ndarray:
         """Geometry (or an array of them, in one call) from metres to page points."""
