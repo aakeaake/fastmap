@@ -132,3 +132,9 @@ test('every grid block has magnetic north lines with their own spacing', () => {
         assert.match(html, new RegExp(`<select id="${spacing}"[^>]*>\\s*<option value="250">`), spacing);
     }
 });
+
+test('the info popup credits FMI for the declination data and explains KOK', () => {
+    assert.match(html, /data-i18n="info\.credits"/);
+    assert.match(html, /data-i18n="info\.print\.magnetic"/);
+    for (const lang of ['en', 'fi']) assert.match(STRINGS[lang]['info.credits'], /Ilmatieteenlaitos.*CC BY 4\.0/);
+});
