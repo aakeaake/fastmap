@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    ROUTE_KEY, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, toGpx,
+    ROUTE_KEY, TRACK_TOLERANCE_M, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute,
+    simplifyLine, simplifyTrack, toGpx,
 } from '../../frontend/js/route.js';
 
 test('the saved route has its own storage key', () => {
@@ -97,4 +98,65 @@ test('toGpx writes waypoints first and a course as rte', () => {
     assert.match(gpx, /<rte>/);
     assert.doesNotMatch(gpx, /<trk>/);
     assert.ok(gpx.indexOf('<wpt') < gpx.indexOf('<rte>'));
+});
+
+// Distance from p to the segment a-b
+function segDist(p, a, b) {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2)) : 0;
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+test('tracks are simplified to within 1 m', () => {
+    assert.equal(TRACK_TOLERANCE_M, 1);
+});
+
+test('simplifyLine drops points on a straight stretch, keeps the ends', () => {
+    const line = Array.from({ length: 101 }, (_, i) => [i, 2 * i]);
+    assert.deepEqual(simplifyLine(line, 1), [[0, 0], [100, 200]]);
+});
+
+test('simplifyLine keeps corners and points further off than the tolerance', () => {
+    assert.deepEqual(simplifyLine([[0, 0], [5, 0.5], [10, 0], [10, 10]], 1), [[0, 0], [10, 0], [10, 10]]);
+    assert.deepEqual(simplifyLine([[0, 0], [5, 1.5], [10, 0]], 1), [[0, 0], [5, 1.5], [10, 0]]);
+});
+
+test('simplifyLine leaves short lines and a zero tolerance alone', () => {
+    assert.deepEqual(simplifyLine([[0, 0], [1, 1]], 1), [[0, 0], [1, 1]]);
+    const line = [[0, 0], [5, 0.1], [10, 0]];
+    assert.deepEqual(simplifyLine(line, 0), line);
+});
+
+test('simplifyLine keeps a closed loop open at its start', () => {
+    const loop = [[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]];
+    assert.deepEqual(simplifyLine(loop, 1), loop);
+});
+
+test('simplifyLine on a long noisy track: few points, none more than 1 m off', () => {
+    // 20 km of 1 s GPS fixes: ~1.2 m steps along gentle curves, with jitter
+    let seed = 1;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+    const line = [];
+    for (let i = 0, x = 0, y = 0, a = 0; i < 16000; i++) {
+        a += Math.sin(i / 300) * 0.01;
+        x += 1.2 * Math.cos(a);
+        y += 1.2 * Math.sin(a);
+        line.push([x + rand() * 2, y + rand() * 2]);
+    }
+    const out = simplifyLine(line, 1);
+    assert.ok(out.length < line.length / 3, `${out.length} points`);
+    assert.deepEqual(out[0], line[0]);
+    assert.deepEqual(out.at(-1), line.at(-1));
+    let j = 0;   // every dropped point lies within 1 m of the kept segment around it
+    for (const p of line) {
+        if (p === out[j + 1]) { j++; continue; }
+        if (p !== out[j]) assert.ok(segDist(p, out[j], out[j + 1]) <= 1 + 1e-9);
+    }
+});
+
+test('simplifyTrack simplifies tracks only', () => {
+    const lines = [Array.from({ length: 50 }, (_, i) => [i, 0])];
+    assert.deepEqual(simplifyTrack('trk', lines), [[[0, 0], [49, 0]]]);
+    for (const source of ['drawn', 'rte', 'wpt']) assert.equal(simplifyTrack(source, lines), lines);
 });

@@ -86,6 +86,12 @@ test('readRouteFeatures: a track with a waypoint', () => {
     });
 });
 
+test('readRouteFeatures: a track is simplified, a route is not', () => {
+    const straight = Array.from({ length: 30 }, (_, i) => [i, i, 100, 1700000000 + i]);
+    assert.deepEqual(readRouteFeatures([feature('MultiLineString', [straight])]).lines, [[[0, 0], [29, 29]]]);
+    assert.equal(readRouteFeatures([feature('LineString', straight)]).lines[0].length, 30);
+});
+
 test('readRouteFeatures: a route wins over a track', () => {
     const r = readRouteFeatures([trk, rte]);
     assert.equal(r.source, 'rte');

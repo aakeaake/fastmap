@@ -29,6 +29,54 @@ export function routeKey(lines) {
     return `${lines.length}-${h.toString(16)}`;
 }
 
+// GPS tracks are simplified to within this many metres of the recorded
+// line: 0.1 mm on paper at 1:10 000, finer than any printed line. A watch
+// logging every second records far more points than a map can show.
+export const TRACK_TOLERANCE_M = 1;
+
+// Squared distance from p to the segment a-b
+function segDist2(p, a, b) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const ex = p[0] - a[0] - t * dx;
+    const ey = p[1] - a[1] - t * dy;
+    return ex * ex + ey * ey;
+}
+
+// Douglas-Peucker: the fewest of the line's points (always both ends) such
+// that no dropped point is more than `tolerance` metres from the result.
+// A stack, not recursion, so a 100 000-point track cannot overflow it.
+export function simplifyLine(line, tolerance) {
+    if (line.length <= 2 || !(tolerance > 0)) return line;
+    const tol2 = tolerance * tolerance;
+    const keep = new Uint8Array(line.length);
+    keep[0] = keep[line.length - 1] = 1;
+    const stack = [[0, line.length - 1]];
+    while (stack.length) {
+        const [first, last] = stack.pop();
+        let worst = 0;
+        let at = -1;
+        for (let i = first + 1; i < last; i++) {
+            const d = segDist2(line[i], line[first], line[last]);
+            if (d > worst) { worst = d; at = i; }
+        }
+        if (worst > tol2) {
+            keep[at] = 1;
+            stack.push([first, at], [at, last]);
+        }
+    }
+    return line.filter((_, i) => keep[i]);
+}
+
+// A route's lines as kept: tracks simplified, other sources as they are (a
+// drawn route or a GPX route's points are its controls, each one meant)
+export function simplifyTrack(source, lines) {
+    return source === 'trk' ? lines.map(line => simplifyLine(line, TRACK_TOLERANCE_M)) : lines;
+}
+
 export function formatKm(m, locale) {
     return `${formatNumber(m / 1000, locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 }

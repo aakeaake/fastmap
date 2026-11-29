@@ -1,7 +1,7 @@
 // Request bodies for the PDF endpoints. Pure: features are duck-typed
 // (anything with getGeometry() whose geometry has getType/getCoordinates).
 import { DEFAULTS } from './constants.js';
-import { sanitizeWaypoints } from './route.js';
+import { sanitizeWaypoints, simplifyTrack } from './route.js';
 import { mmToPt, parseWidthMm } from './route-style.js';
 
 export function bboxOf([minx, miny, maxx, maxy]) {
@@ -31,6 +31,7 @@ const typeOf = f => f.getGeometry()?.getType();
 // when there is no route. Routes (<rte>) win over tracks (<trk>); a file with
 // waypoints only makes them the line, in file order. Waypoints beside a route
 // or track keep their names (trimmed to 40 characters, at most 500).
+// Tracks are simplified (route.js TRACK_TOLERANCE_M).
 export function readRouteFeatures(features) {
     const routes = features.filter(f => typeOf(f) === 'LineString');
     const tracks = features.filter(f => typeOf(f) === 'MultiLineString');
@@ -41,7 +42,7 @@ export function readRouteFeatures(features) {
         return { source: 'wpt', lines: [points.map(xy)], waypoints: [] };
     }
     const source = routes.length ? 'rte' : 'trk';
-    const lines = gpxRoutes(routes.length ? routes : tracks);
+    const lines = simplifyTrack(source, gpxRoutes(routes.length ? routes : tracks));
     if (!lines.length) return null;
     const waypoints = sanitizeWaypoints(points.map(f => {
         const [x, y] = xy(f);
