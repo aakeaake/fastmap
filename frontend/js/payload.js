@@ -27,11 +27,11 @@ export function gpxRoutes(features) {
 
 const typeOf = f => f.getGeometry()?.getType();
 
-// What a GPX file holds, as the route: { source, lines, waypoints }, or null
-// when there is no route. Routes (<rte>) win over tracks (<trk>); a file with
-// waypoints only makes them the line, in file order. Waypoints beside a route
-// or track keep their names (trimmed to 40 characters, at most 500).
-// Tracks are simplified (route.js TRACK_TOLERANCE_M).
+// What a GPX file holds, as a route without its name ({ lines, track,
+// waypoints }), or null when there is no route. Routes (<rte>) win over
+// tracks (<trk>); a file with waypoints only makes them the line, in file
+// order. Waypoints beside a route or track keep their names (trimmed to 40
+// characters, at most 500). Tracks are simplified (route.js simplifyTrack).
 export function readRouteFeatures(features) {
     const routes = features.filter(f => typeOf(f) === 'LineString');
     const tracks = features.filter(f => typeOf(f) === 'MultiLineString');
@@ -39,16 +39,16 @@ export function readRouteFeatures(features) {
     const xy = f => f.getGeometry().getCoordinates().slice(0, 2);
     if (!routes.length && !tracks.length) {
         if (points.length < 2) return null;
-        return { source: 'wpt', lines: [points.map(xy)], waypoints: [] };
+        return { lines: [points.map(xy)], track: false, waypoints: [] };
     }
-    const source = routes.length ? 'rte' : 'trk';
-    const lines = simplifyTrack(source, gpxRoutes(routes.length ? routes : tracks));
+    const track = !routes.length;
+    const lines = gpxRoutes(track ? tracks : routes);
     if (!lines.length) return null;
     const waypoints = sanitizeWaypoints(points.map(f => {
         const [x, y] = xy(f);
         return { x, y, name: f.get('name') };
     }));
-    return { source, lines, waypoints };
+    return simplifyTrack({ lines, track, waypoints });
 }
 
 // One map's request body.

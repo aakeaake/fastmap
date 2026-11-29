@@ -53,20 +53,20 @@ const pts = n => Array.from({ length: n }, (_, i) => [i, i]);
 
 test('courseable: one line of 2..100 points that is not a track', () => {
     assert.equal(COURSE_MAX_POINTS, 100);
-    assert.equal(courseable({ source: 'drawn', lines: [pts(2)] }), true);
-    assert.equal(courseable({ source: 'rte', lines: [pts(5)] }), true);
-    assert.equal(courseable({ source: 'wpt', lines: [pts(5)] }), true);
-    assert.equal(courseable({ source: 'drawn', lines: [pts(100)] }), true);
-    assert.equal(courseable({ source: 'drawn', lines: [pts(101)] }), false);
-    assert.equal(courseable({ source: 'trk', lines: [pts(5)] }), false);
-    assert.equal(courseable({ source: 'drawn', lines: [pts(3), pts(3)] }), false);
-    assert.equal(courseable({ source: 'drawn', lines: [pts(1)] }), false);
-    assert.equal(courseable({ source: 'drawn', lines: [] }), false);
+    assert.equal(courseable({ track: false, lines: [pts(2)] }), true);
+    assert.equal(courseable({ track: false, lines: [pts(5)] }), true);
+    assert.equal(courseable({ track: false, lines: [pts(5)] }), true);
+    assert.equal(courseable({ track: false, lines: [pts(100)] }), true);
+    assert.equal(courseable({ track: false, lines: [pts(101)] }), false);
+    assert.equal(courseable({ track: true, lines: [pts(5)] }), false);
+    assert.equal(courseable({ track: false, lines: [pts(3), pts(3)] }), false);
+    assert.equal(courseable({ track: false, lines: [pts(1)] }), false);
+    assert.equal(courseable({ track: false, lines: [] }), false);
 });
 
 test('effectiveLook falls back to line when the route cannot be a course', () => {
-    const drawn = { source: 'drawn', lines: [pts(3)] };
-    const track = { source: 'trk', lines: [pts(3)] };
+    const drawn = { track: false, lines: [pts(3)] };
+    const track = { track: true, lines: [pts(3)] };
     assert.equal(effectiveLook('course', drawn), 'course');
     assert.equal(effectiveLook('course', track), 'line');
     assert.equal(effectiveLook('line', drawn), 'line');

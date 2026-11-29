@@ -22,10 +22,10 @@ import { createRouteCard } from './route-card.js';
 import { MAX_BATCH, coverTitle, planCover } from './cover.js';
 import { routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
 import { extend } from 'ol/extent.js';
-import { buildPayload, gpxRoutes, readRouteFeatures } from './payload.js';
+import { buildPayload, readRouteFeatures } from './payload.js';
 import { COURSE_MAX_POINTS, courseable, effectiveLook } from './course.js';
 import {
-    ROUTE_KEY, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, simplifyTrack, toGpx,
+    NO_ROUTE, ROUTE_KEY, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, simplifyTrack, toGpx,
 } from './route.js';
 import {
     DEFAULT_STYLE, ROUTE_STYLE_KEY, lookWidthMm, parseWidthMm, rgba, sanitizeRouteStyle, screenWidthPx,
@@ -170,8 +170,8 @@ function focusFirst(...els) {
 
 // Route / Atlas with no sheet to focus: Create, else the way to a route / area
 function focusSetStart() {
-    const route = state.mode === 'route';
-    focusFirst(el(route ? 'coverBtn' : 'atlasBtn'), el(route ? 'openRouteToolBtn' : 'areaDrawBtn'),
+    const isRoute = state.mode === 'route';
+    focusFirst(el(isRoute ? 'coverBtn' : 'atlasBtn'), el(isRoute ? 'openRouteToolBtn' : 'areaDrawBtn'),
         el('modeTabs').querySelector(`[data-mode="${state.mode}"]`));
 }
 
@@ -216,9 +216,9 @@ function hideToast() {
 function undo() {
     if (!undoSnapshot) return;
     if (undoSnapshot.route) {
-        const { name, lines, source, waypoints } = undoSnapshot.route;
+        const { route: removed } = undoSnapshot;
         hideToast();
-        setRoute(name, lines, { source, waypoints });
+        setRoute(removed);
         focusFirst(el(routeCard.isOpen() ? 'editRouteBtn' : 'routeToolBtn'), el('grabber'));
         return;
     }
@@ -806,20 +806,17 @@ fetch('/api/attribution')
     .catch(() => {});
 
 // --- Route -----------------------------------------------------------------------
-// One route at a time, uploaded or drawn: one feature on gpxLayer, saved in
-// the browser with its name and the show-on-printouts choice.
+// One route at a time, uploaded or drawn (route.js: { name, lines, track,
+// waypoints }), shown as one feature on gpxLayer and saved in the browser
+// with the show-on-printouts choice. setRoute() replaces it whole.
 const gpxInput = el('gpxInput');
-let routeName = '';   // name of the route as typed; '' when none
-let routeSource = 'drawn';   // 'drawn' | 'rte' | 'wpt' | 'trk': can it be a course?
-let routeWaypoints = [];     // [{ x, y, name }] from the GPX file
+let route = NO_ROUTE;
 // How the route prints and shows on the map; kept when the route goes
 let routeStyle = { ...DEFAULT_STYLE };
 
-const routeLines = () => gpxRoutes(gpxLayer.getSource().getFeatures());
-const currentRoute = () => ({ source: routeSource, lines: routeLines() });
 // The look the route is drawn with: line when it cannot be a course
-const routeLook = () => effectiveLook(routeStyle.look, currentRoute());
-const routeLabel = () => routeName.trim() || t('gpx.myRoute');
+const routeLook = () => effectiveLook(routeStyle.look, route);
+const routeLabel = () => route.name.trim() || t('gpx.myRoute');
 const routeInfo = lines => `${routeLabel()} · ${formatKm(routeLengthM(lines), locale())}`;
 
 // The route card opens from the route button, and from Route mode
@@ -831,15 +828,9 @@ el('openRouteToolBtn').addEventListener('click', () => routeCard.open());
 el('routeToolLink').addEventListener('click', () => routeCard.open());
 
 function saveRoute() {
-    const lines = routeLines();
     try {
-        if (!lines.length) localStorage.removeItem(ROUTE_KEY);
-        else {
-            const data = serializeRoute({
-                name: routeName, lines, showOnPrint: routeStyle.show, source: routeSource, waypoints: routeWaypoints,
-            });
-            localStorage.setItem(ROUTE_KEY, JSON.stringify(data));
-        }
+        if (!route.lines.length) localStorage.removeItem(ROUTE_KEY);
+        else localStorage.setItem(ROUTE_KEY, JSON.stringify(serializeRoute(route, routeStyle.show)));
     } catch {
         // Storage blocked or full: the route still works until reload, but
         // an older saved route must not come back in its place
@@ -848,7 +839,7 @@ function saveRoute() {
 }
 
 function renderRoute() {
-    const lines = routeLines();
+    const { lines, waypoints } = route;
     const has = lines.length > 0;
     el('routeEmpty').hidden = has;
     el('routeLoaded').hidden = !has;
@@ -861,8 +852,8 @@ function renderRoute() {
     setButton(el('gpxDownloadBtn'), 'download', t('gpx.download'));
     el('gpxInfo').textContent = has ? formatKm(routeLengthM(lines), locale()) : '';   // the name is in the field above
     el('routeLineText').textContent = has ? routeInfo(lines) : '';
-    el('gpxWaypoints').textContent = routeWaypoints.length ? t('gpx.waypoints', { n: routeWaypoints.length }) : '';
-    el('gpxWaypoints').hidden = !routeWaypoints.length;
+    el('gpxWaypoints').textContent = waypoints.length ? t('gpx.waypoints', { n: waypoints.length }) : '';
+    el('gpxWaypoints').hidden = !waypoints.length;
     renderLook();
     renderRouteColor();
     renderCover();
@@ -871,31 +862,30 @@ function renderRoute() {
 // The route button's stripe and Route mode's swatch show the route's
 // colour; the icon stays dark, so a light colour cannot hide the button
 function renderRouteColor() {
-    const color = routeLines().length ? routeStyle.color : '';
+    const color = route.lines.length ? routeStyle.color : '';
     el('routeToolBtn').style.setProperty('--route-color', color);
     el('routeToolBtn').toggleAttribute('data-route', !!color);
     el('routeSwatch').style.background = color;
 }
 
-// Replace the route (no lines = no route), with where it came from and its
-// waypoints. A new route ends the offer to undo a Remove: that Undo would
-// throw the new route away.
-function setRoute(name, lines, { source = 'drawn', waypoints = [] } = {}) {
+// Replace the route; fields left out take NO_ROUTE's, and lines of under two
+// points are dropped (no lines = no route). A new route ends the offer to
+// undo a Remove: that Undo would throw the new route away.
+function setRoute(next) {
     if (undoSnapshot?.route) hideToast();
+    const lines = (next.lines ?? []).filter(line => line.length >= 2);
+    route = lines.length ? { ...NO_ROUTE, ...next, lines } : NO_ROUTE;
     const layerSource = gpxLayer.getSource();
     layerSource.clear();
-    if (lines.length) layerSource.addFeature(routeFeature(lines));
-    routeSource = source;
-    routeWaypoints = lines.length ? waypoints : [];
+    if (route.lines.length) layerSource.addFeature(routeFeature(route.lines));
     waypointLayer.getSource().clear();
-    waypointLayer.getSource().addFeatures(waypointFeatures(routeWaypoints));
-    routeName = lines.length ? name : '';
-    el('routeName').value = routeName;
+    waypointLayer.getSource().addFeatures(waypointFeatures(route.waypoints));
+    el('routeName').value = route.name;
     saveRoute();
     renderRoute();
 }
 
-const clearRoute = () => setRoute('', []);
+const clearRoute = () => setRoute(NO_ROUTE);
 
 // Drawing a route or an area: toolbar at the top right of the map. Sheet
 // dragging and double-click-to-centre pause while it is open. One tool is
@@ -944,10 +934,9 @@ function toolModeChanged() {
 
 const routeTools = createRouteTools(map, gpxLayer, {
     onChange: lines => { toolShape = lines; renderRouteBar(); },
-    // A drawn route has no waypoints; an edited one keeps its source and waypoints
-    onDone: (mode, lines) => (mode === 'draw'
-        ? setRoute(t('gpx.myRoute'), lines)
-        : setRoute(routeName, lines, { source: routeSource, waypoints: routeWaypoints })),
+    // A drawn route has no waypoints; an edited one keeps its name, waypoints
+    // and whether it is a track
+    onDone: (mode, lines) => setRoute(mode === 'draw' ? { name: t('gpx.myRoute'), lines } : { ...route, lines }),
     onModeChange: toolModeChanged,
     sketchColor: () => routeStyle.color,
 });
@@ -979,7 +968,7 @@ el('gpxBtn').addEventListener('click', () => gpxInput.click());
 // Remove is the way to a new route, so it can be undone; the sheets stay
 function removeRoute() {
     routeTools.cancel();
-    const snapshot = { route: { name: routeName, lines: routeLines(), source: routeSource, waypoints: routeWaypoints } };
+    const snapshot = { route };
     clearRoute();
     offerUndo(() => t('route.removed'), snapshot);
     if (routeCard.isOpen()) el('drawBtn').focus();   // the Remove button is gone
@@ -1003,7 +992,7 @@ function setRouteStyle(patch, { save = true } = {}) {
 
 // The look the card shows and the map draws: the route's look (line when it
 // cannot be a course), or the chosen one when there is no route yet
-const shownLook = (route = currentRoute()) => (route.lines.length ? effectiveLook(routeStyle.look, route) : routeStyle.look);
+const shownLook = () => (route.lines.length ? routeLook() : routeStyle.look);
 
 // The map layers and the card's preview draw the look in effect, each look
 // with its own width
@@ -1033,15 +1022,14 @@ function writeWidthField(look = shownLook()) {
 // The Line / Course choice: Course is offered when the route can be one;
 // otherwise a note says why, and the chosen look waits for a route that can
 function renderLook() {
-    const route = currentRoute();
     const ok = !route.lines.length || courseable(route);
     el('gpxLookCourse').disabled = !ok;
     el(ok && routeStyle.look === 'course' ? 'gpxLookCourse' : 'gpxLookLine').checked = true;
     const note = el('gpxLookNote');
     note.hidden = ok;
-    note.textContent = ok ? '' : route.source === 'trk'
+    note.textContent = ok ? '' : route.track
         ? t('gpx.courseTrack') : t('gpx.courseTooMany', { max: COURSE_MAX_POINTS });
-    const look = shownLook(route);
+    const look = shownLook();
     applyRouteLook(look);
     if (document.activeElement !== el('gpxWidth')) writeWidthField(look);
 }
@@ -1215,7 +1203,7 @@ function renderSetButton(mode, disabled) {
     const p = PANE_PREFIX[mode];
     const made = state.madeWith[mode];
     const hasSheets = modeMaps(mode).length > 0;
-    const routeMoved = hasSheets && mode === 'route' && routeChanged(made, routeKey(routeLines()));
+    const routeMoved = hasSheets && mode === 'route' && routeChanged(made, routeKey(route.lines));
     const changed = routeMoved || (hasSheets && settingsChanged(readBlock(mode), made, state.margin));
     el(`${p}Changed`).hidden = !changed;
     el(`${p}Changed`).textContent = t(routeMoved ? 'cover.routeChanged' : 'set.changed');
@@ -1249,11 +1237,11 @@ function replaceSet(mode, items, settings, undoLabel) {
 // --- Route sheets ---------------------------------------------------------------
 // Sheets along the route in walking order (cover.js). Shown while a route
 // exists and is not being drawn or edited.
-const coverSheets = () => planCover(routeLines(), { ...readBlock('route'), margin: state.margin });
+const coverSheets = () => planCover(route.lines, { ...readBlock('route'), margin: state.margin });
 
 function renderCover() {
     const section = el('coverSection');
-    const show = routeLines().length > 0 && !anyTool();
+    const show = route.lines.length > 0 && !anyTool();
     section.hidden = !show;
     if (!show) return;
     const n = coverSheets().length;
@@ -1274,7 +1262,7 @@ function createCover() {
         center: sheet.center, orientation: sheet.orientation, title: coverTitle(name, i + 1, n),
     }));
     // The sheets remember the route they cover, to notice a later edit
-    const made = { ...readBlock('route'), routeKey: routeKey(routeLines()) };
+    const made = { ...readBlock('route'), routeKey: routeKey(route.lines) };
     replaceSet('route', items, made, () => createdLabel(n, name, getLang()));
 }
 el('coverBtn').addEventListener('click', createCover);
@@ -1282,10 +1270,10 @@ el('coverBtn').addEventListener('click', createCover);
 // The name is used in titles, the info line and the GPX file name; it does
 // not change the sheets, so only the info line is redrawn
 el('routeName').addEventListener('input', () => {
-    routeName = el('routeName').value;
+    if (!route.lines.length) return;
+    route = { ...route, name: el('routeName').value };
     saveRoute();
-    const lines = routeLines();
-    if (lines.length) el('routeLineText').textContent = routeInfo(lines);
+    el('routeLineText').textContent = routeInfo(route.lines);
 });
 
 // --- Atlas of the area -------------------------------------------------------------
@@ -1335,8 +1323,8 @@ el('atlasName').addEventListener('input', () => {
 });
 
 el('gpxDownloadBtn').addEventListener('click', () => {
-    const text = toGpx(routeLabel(), routeLines(), toWgs84,
-        { asRoute: routeLook() === 'course', waypoints: routeWaypoints });
+    const text = toGpx(routeLabel(), route.lines, toWgs84,
+        { asRoute: routeLook() === 'course', waypoints: route.waypoints });
     saveBlob(new Blob([text], { type: 'application/gpx+xml' }), `${routeLabel()}.gpx`);
 });
 
@@ -1347,8 +1335,8 @@ gpxInput.addEventListener('change', () => {
     reader.onload = () => {
         let features;
         try { features = readGpx(reader.result); } catch { features = []; }
-        const route = readRouteFeatures(features);
-        if (!route) {
+        const read = readRouteFeatures(features);
+        if (!read) {
             notices.show('gpx', 'error', () => t('gpx.noRoute', { file: file.name }));
             return;
         }
@@ -1356,10 +1344,9 @@ gpxInput.addEventListener('change', () => {
         routeTools.cancel();
         // Prefer the track/route name; waypoints (Points) also carry names
         const line = features.find(f => f.getGeometry()?.getType() !== 'Point' && f.get('name'));
-        const { lines, source, waypoints } = route;
-        setRoute(line?.get('name') || file.name.replace(/\.gpx$/i, ''), lines, { source, waypoints });
+        setRoute({ ...read, name: line?.get('name') || file.name.replace(/\.gpx$/i, '') });
         const extent = gpxLayer.getSource().getExtent();
-        if (waypoints.length) extend(extent, waypointLayer.getSource().getExtent());
+        if (route.waypoints.length) extend(extent, waypointLayer.getSource().getExtent());
         view.fit(extent, { padding: [50, 50, 50, 50] });
     };
     reader.readAsText(file);
@@ -1378,11 +1365,11 @@ gpxInput.addEventListener('change', () => {
     if (saved) {
         // Tracks saved before they were simplified on import are simplified
         // now; sheets made along the full track still follow this one
-        const lines = simplifyTrack(saved.source, saved.lines);
-        setRoute(saved.name, lines, { source: saved.source, waypoints: saved.waypoints });
+        setRoute(simplifyTrack(saved.route));
         const made = state.madeWith.route;
-        if (lines !== saved.lines && made?.routeKey === routeKey(saved.lines)) {
-            state.madeWith.route = { ...made, routeKey: routeKey(lines) };
+        const key = routeKey(route.lines);
+        if (made?.routeKey === routeKey(saved.route.lines) && made.routeKey !== key) {
+            state.madeWith.route = { ...made, routeKey: key };
             persist();
         }
     }
@@ -1431,13 +1418,13 @@ function sharedSettings() {
     return {
         dpi: el('dpi').value,
         zoomLevel: el('zoomLevel').value,
-        routes: routeLines(),
+        routes: route.lines,
         showRoute: routeStyle.show,
         gpxColor: routeStyle.color,
         gpxWidthMm: lookWidthMm(routeStyle, routeLook()),
         gpxOpacity: routeStyle.opacity,
         look: routeLook(),
-        waypoints: routeWaypoints,
+        waypoints: route.waypoints,
     };
 }
 

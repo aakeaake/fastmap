@@ -67,9 +67,9 @@ export function startTriangle(p, toward, side) {
     });
 }
 
-// Can this route ({ source, lines }) be drawn as a course?
-export function courseable({ source, lines }) {
-    return source !== 'trk' && lines.length === 1
+// Can this route ({ track, lines }) be drawn as a course?
+export function courseable({ track, lines }) {
+    return !track && lines.length === 1
         && lines[0].length >= 2 && lines[0].length <= COURSE_MAX_POINTS;
 }
 

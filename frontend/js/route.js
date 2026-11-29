@@ -1,10 +1,14 @@
 // The route: length, GPX export and saved data. Pure (no OpenLayers), so it
-// runs in Node tests. A route is a list of lines; a line is a list of
-// [x, y] points in EPSG:3067 metres.
+// runs in Node tests. A route is { name, lines, track, waypoints }: lines is
+// a list of lines, a line a list of [x, y] points in EPSG:3067 metres; track
+// is true for a recorded GPS track (simplified, never a course); waypoints
+// are [{ x, y, name }]. A route is replaced, never changed in place.
 import { COURSE_MAX_POINTS } from './course.js';
 import { formatNumber } from './format.js';
 
 export const ROUTE_KEY = 'fastmap.route.v1';
+
+export const NO_ROUTE = Object.freeze({ name: '', lines: [], track: false, waypoints: [] });
 
 // Planar length in metres (EPSG:3067 is metric, exact enough for a hike)
 export function routeLengthM(lines) {
@@ -71,10 +75,11 @@ export function simplifyLine(line, tolerance) {
     return line.filter((_, i) => keep[i]);
 }
 
-// A route's lines as kept: tracks simplified, other sources as they are (a
-// drawn route or a GPX route's points are its controls, each one meant)
-export function simplifyTrack(source, lines) {
-    return source === 'trk' ? lines.map(line => simplifyLine(line, TRACK_TOLERANCE_M)) : lines;
+// The route as kept: a track simplified, any other route as it is (the
+// points of a drawn or GPX route are its controls, each one meant)
+export function simplifyTrack(route) {
+    if (!route.track) return route;
+    return { ...route, lines: route.lines.map(line => simplifyLine(line, TRACK_TOLERANCE_M)) };
 }
 
 export function formatKm(m, locale) {
@@ -121,11 +126,10 @@ export function toGpx(name, lines, toLonLat, { asRoute = false, waypoints = [] }
     ].join('\n');
 }
 
-export function serializeRoute({ name, lines, showOnPrint, source, waypoints }) {
-    return { v: 1, name, lines, showOnPrint, source, waypoints };
+// showOnPrint is saved for older versions, which read it here
+export function serializeRoute({ name, lines, track, waypoints }, showOnPrint) {
+    return { v: 1, name, lines, track, waypoints, showOnPrint };
 }
-
-const SOURCES = ['drawn', 'rte', 'wpt', 'trk'];
 const MAX_WAYPOINTS = 500; // the API's limits, as in schemas/map_request.py
 const WAYPOINT_NAME_MAX = 40;
 
@@ -141,9 +145,9 @@ export function sanitizeWaypoints(list) {
 
 const isPoint = p => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 
-// Saved data back into a route, or null if it is not a usable route.
-// A line with a bad point makes the whole route unusable; lines with fewer
-// than two points are dropped.
+// Saved data back into { route, showOnPrint }, or null if it is not a usable
+// route. A line with a bad point makes the whole route unusable; lines with
+// fewer than two points are dropped.
 export function sanitizeSavedRoute(data) {
     if (!data || typeof data !== 'object' || data.v !== 1 || !Array.isArray(data.lines)) return null;
     const lines = [];
@@ -152,13 +156,14 @@ export function sanitizeSavedRoute(data) {
         if (line.length >= 2) lines.push(line.map(p => [p[0], p[1]]));
     }
     if (!lines.length) return null;
-    // Saved before routes knew their source: one short line was drawn
-    const guess = lines.length === 1 && lines[0].length <= COURSE_MAX_POINTS ? 'drawn' : 'trk';
+    // Saved with a source ('trk' was a track), or before that: one short
+    // line was drawn
+    const track = typeof data.track === 'boolean' ? data.track
+        : typeof data.source === 'string' ? data.source === 'trk'
+            : !(lines.length === 1 && lines[0].length <= COURSE_MAX_POINTS);
+    const name = typeof data.name === 'string' ? data.name : '';
     return {
-        name: typeof data.name === 'string' ? data.name : '',
-        lines,
+        route: { name, lines, track, waypoints: sanitizeWaypoints(data.waypoints) },
         showOnPrint: data.showOnPrint !== false,
-        source: SOURCES.includes(data.source) ? data.source : guess,
-        waypoints: sanitizeWaypoints(data.waypoints),
     };
 }
