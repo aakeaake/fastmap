@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULTS } from '../../frontend/js/constants.js';
-import { SHEET_KEYS, pickSheetSettings, sanitizeSheetSettings } from '../../frontend/js/print-settings.js';
+import {
+    CONTROL_SUFFIX, SHEET_KEYS, pickSheetSettings, sanitizeSheetSettings, sheetBase,
+} from '../../frontend/js/print-settings.js';
 import { sanitizeSavedMap } from '../../frontend/js/saved.js';
 
 test('pickSheetSettings copies only the sheet keys', () => {
@@ -42,4 +44,19 @@ test('sanitizeSavedMap keeps old saves loading', () => {
     for (const bad of [{ paperSize: 'A5' }, { orientation: 'diagonal' }, { layer: 'satellite' }, { scale: 50 }]) {
         assert.equal(sanitizeSavedMap({ ...old, ...bad }), null, JSON.stringify(bad));
     }
+});
+
+test('replaceSet base never carries a set orientation', () => {
+    assert.equal('orientation' in sheetBase({ ...DEFAULTS, orientation: 'same' }, 7, 'route'), false);
+});
+
+test('sheetBase keeps vector only where it exists', () => {
+    const base = sheetBase({ ...DEFAULTS, layer: 'maastokartta_vektori', scale: 20000 }, 7, 'atlas');
+    assert.equal(base.layer, 'maastokartta');
+    assert.equal(base.margin, 7);
+    assert.equal(base.mode, 'atlas');
+});
+
+test('every sheet key has a control suffix', () => {
+    assert.deepEqual(Object.keys(CONTROL_SUFFIX), SHEET_KEYS);
 });

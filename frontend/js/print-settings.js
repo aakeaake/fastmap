@@ -9,6 +9,13 @@ export const SHEET_KEYS = [
     'paperSize', 'orientation', 'scale', 'layer', 'gridMode', 'gridSpacing', 'magneticNorth', 'magneticSpacing',
 ];
 
+// Each sheet setting's form control: its id is the pane's prefix plus this
+// ('maps', 'cover' or 'atlas' + 'Paper' and so on)
+export const CONTROL_SUFFIX = {
+    paperSize: 'Paper', orientation: 'Orientation', scale: 'Scale', layer: 'MapType',
+    gridMode: 'Grid', gridSpacing: 'GridSpacing', magneticNorth: 'Magnetic', magneticSpacing: 'MagneticSpacing',
+};
+
 // The sheet settings of `src`, nothing else
 export function pickSheetSettings(src) {
     const out = {};
@@ -39,4 +46,12 @@ export function sanitizeSheetSettings(data, defaults, { orientations = ORIENTATI
         gridSpacing: GRID_SPACINGS.includes(d.gridSpacing) ? d.gridSpacing : defaults.gridSpacing,
         ...sanitizeMagnetic(d),
     };
+}
+
+// What every sheet of a route or atlas set made with `settings` shares: no
+// orientation (each sheet has its own), vector only where it exists
+export function sheetBase(settings, margin, mode) {
+    const base = { ...pickSheetSettings(settings), layer: effectiveLayer(settings.layer, settings.scale), margin, mode };
+    delete base.orientation;
+    return base;
 }

@@ -1,6 +1,6 @@
 // FastMap UI: wires the map, the map list, the panes and PDF downloads.
 import {
-    DEFAULTS, GRID_MODES, HINT_KEY, PAPER_MM, STORAGE_KEY, VECTOR_LAYER, VECTOR_SCALES,
+    DEFAULTS, HINT_KEY, STORAGE_KEY, VECTOR_LAYER, VECTOR_SCALES,
 } from './constants.js';
 import { centerToShow, containsExtent, contentMeters, visibleCenter as visibleCenterOf, visibleExtent } from './geometry.js';
 import { applyTranslations, getLang, locale, onLangChange, setLang, t } from './i18n.js';
@@ -17,6 +17,7 @@ import { createInfo } from './info.js';
 import { createLangMenu } from './lang-menu.js';
 import { createNotices } from './notices.js';
 import { createPanes } from './panes.js';
+import { CONTROL_SUFFIX, pickSheetSettings, sanitizeSheetSettings, sheetBase } from './print-settings.js';
 import { createRouteCard } from './route-card.js';
 import { MAX_BATCH, coverTitle, planCover } from './cover.js';
 import { routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
@@ -27,7 +28,7 @@ import { ROUTE_KEY, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serial
 import {
     DEFAULT_STYLE, ROUTE_STYLE_KEY, lookWidthMm, parseWidthMm, rgba, sanitizeRouteStyle, screenWidthPx,
 } from './route-style.js';
-import { parseMargin, sanitizeMagnetic } from './saved.js';
+import { parseMargin } from './saved.js';
 import { formatNumber } from './format.js';
 import { createSheet } from './sheet.js';
 import {
@@ -96,16 +97,7 @@ function newMap() {
     if (state.mode !== 'maps') return;   // only Maps mode places sheets by hand
     // inherit the active map's settings so consecutive maps stay consistent
     const cur = active();
-    const settings = cur ? {
-        paperSize: cur.paperSize,
-        orientation: cur.orientation,
-        scale: cur.scale,
-        layer: cur.layer,
-        gridMode: cur.gridMode,
-        gridSpacing: cur.gridSpacing,
-        magneticNorth: cur.magneticNorth,
-        magneticSpacing: cur.magneticSpacing,
-    } : {};
+    const settings = cur ? pickSheetSettings(cur) : {};
     const full = { ...DEFAULTS, ...settings, margin: state.margin, mode: 'maps' };
     // not exactly on top of another map (it would hide under it)
     const center = nudgeCenter(visibleCenter(), modeMaps('maps').map(entryCenter), contentMeters(full));
@@ -264,48 +256,20 @@ function syncPanel() {
     const e = active();
     if (!e) return;
     baseLayer.setSource(makeBaseSource(e.layer));
-    el('paperSize').value = e.paperSize;
-    el('orientation').value = e.orientation;
-    el('scale').value = e.scale;
-    el('mapType').value = e.layer === VECTOR_LAYER ? 'vector' : 'raster';
-    updateMapTypeOption(e.scale);
+    writeControls('maps', e);
     el('title').value = e.title;
-    el('gridMode').value = e.gridMode;
-    el('gridSpacing').value = e.gridSpacing;
-    el('gridSpacing').disabled = e.gridMode === 'off';
-    el('magnetic').checked = e.magneticNorth;
-    el('magneticSpacing').value = e.magneticSpacing;
-    el('magneticSpacing').disabled = !e.magneticNorth;
-}
-
-// The vector option exists only at the scales the vector map supports
-function updateMapTypeOption(scale) {
-    const ok = VECTOR_SCALES.includes(scale);
-    el('mapTypeVector').disabled = !ok;
-    el('mapTypeHint').hidden = ok;
 }
 
 function panelChanged() {
     const e = active();
     if (!e) return;
     downloadedIds.delete(e.id);
-    e.paperSize = PAPER_MM[el('paperSize').value] ? el('paperSize').value : 'A4';
-    e.orientation = el('orientation').value === 'landscape' ? 'landscape' : 'portrait';
-    e.scale = parseInt(el('scale').value, 10) || 20000;
     const prevLayer = e.layer;
-    e.layer = effectiveLayer(el('mapType').value === 'vector' ? VECTOR_LAYER : 'maastokartta', e.scale);
-    el('mapType').value = e.layer === VECTOR_LAYER ? 'vector' : 'raster';
-    updateMapTypeOption(e.scale);
+    Object.assign(e, sanitizeSheetSettings(readControls('maps'), DEFAULTS));
+    control('maps', 'layer').value = e.layer === VECTOR_LAYER ? 'vector' : 'raster';
+    updateControls('maps');
     if (e.layer !== prevLayer) baseLayer.setSource(makeBaseSource(e.layer));
     e.title = el('title').value.trim();
-    e.gridMode = GRID_MODES.includes(el('gridMode').value) ? el('gridMode').value : 'off';
-    e.gridSpacing = parseInt(el('gridSpacing').value, 10) || 1000;
-    el('gridSpacing').disabled = e.gridMode === 'off';
-    Object.assign(e, sanitizeMagnetic({
-        magneticNorth: el('magnetic').checked,
-        magneticSpacing: Number(el('magneticSpacing').value),
-    }));
-    el('magneticSpacing').disabled = !e.magneticNorth;
     placeEntry(e);
     renderList();
     persist();
@@ -579,8 +543,10 @@ for (const mode of ['route', 'atlas']) {
     el(`${mode}SelDel`).addEventListener('click', () => { const e = active(); if (e) deleteEntry(e.id); });
 }
 
-// The id prefix of the Route and Atlas print blocks (saved under SETS_KEY)
-const BLOCK_PREFIX = { route: 'cover', atlas: 'atlas' };
+// The id prefix of each pane's print settings (the Route and Atlas blocks are
+// saved under SETS_KEY)
+const PANE_PREFIX = { maps: 'maps', route: 'cover', atlas: 'atlas' };
+const control = (pane, key) => el(`${PANE_PREFIX[pane]}${CONTROL_SUFFIX[key]}`);
 const SETS_KEY = 'fastmap.sets.v1';
 
 // --- Persistence ----------------------------------------------------------------
@@ -724,9 +690,14 @@ loadBlocks();
 if (!loadSnapshot(savedSnapshot()) && state.mode === 'maps') newMap();
 el('margin').value = state.margin;
 
-for (const id of ['paperSize', 'orientation', 'scale', 'mapType', 'gridMode', 'gridSpacing', 'magnetic', 'magneticSpacing']) {
-    el(id).addEventListener('change', panelChanged);
-    el(id).addEventListener('input', panelChanged);
+for (const pane of Object.keys(PANE_PREFIX)) {
+    const changed = pane === 'maps' ? panelChanged : () => blockChanged(pane);
+    for (const suffix of [...Object.values(CONTROL_SUFFIX), 'Overlap']) {
+        const c = el(`${PANE_PREFIX[pane]}${suffix}`);
+        if (!c) continue;
+        c.addEventListener('change', changed);
+        if (pane === 'maps') c.addEventListener('input', changed);
+    }
 }
 el('title').addEventListener('input', () => {
     const e = active();
@@ -1160,52 +1131,61 @@ el('areaRemoveBtn').addEventListener('click', () => { areaTools.cancel(); setAre
 // Each set has its own print settings, saved under SETS_KEY. They set up the
 // next Create; the sheets keep the settings they were made with
 // (state.madeWith), and the block says so when the two differ.
-const BLOCK_FIELDS = ['Paper', 'Orientation', 'Scale', 'MapType', 'Grid', 'GridSpacing', 'Magnetic', 'MagneticSpacing', 'Overlap'];
-
-function readBlock(mode) {
-    const p = BLOCK_PREFIX[mode];
-    return sanitizeSetSettings(mode, {
-        paperSize: el(`${p}Paper`).value,
-        orientation: el(`${p}Orientation`).value,
-        scale: parseInt(el(`${p}Scale`).value, 10),
-        layer: el(`${p}MapType`).value === 'vector' ? VECTOR_LAYER : 'maastokartta',
-        gridMode: el(`${p}Grid`).value,
-        gridSpacing: parseInt(el(`${p}GridSpacing`).value, 10),
-        overlapPct: Number(el(`${p}Overlap`).value),
-        magneticNorth: el(`${p}Magnetic`).checked,
-        magneticSpacing: Number(el(`${p}MagneticSpacing`).value),
-    });
+// A pane's print settings as its controls hold them, unchecked (Route and
+// Atlas also their overlap). The Map select holds 'raster' or 'vector'.
+function readControls(pane) {
+    const c = key => control(pane, key);
+    const out = {
+        paperSize: c('paperSize').value,
+        orientation: c('orientation').value,
+        scale: parseInt(c('scale').value, 10),
+        layer: c('layer').value === 'vector' ? VECTOR_LAYER : 'maastokartta',
+        gridMode: c('gridMode').value,
+        gridSpacing: parseInt(c('gridSpacing').value, 10),
+        magneticNorth: c('magneticNorth').checked,
+        magneticSpacing: Number(c('magneticSpacing').value),
+    };
+    const overlap = el(`${PANE_PREFIX[pane]}Overlap`);
+    if (overlap) out.overlapPct = Number(overlap.value);
+    return out;
 }
 
-// The vector option exists only at the scales the vector map supports
-function updateBlockControls(mode) {
-    const p = BLOCK_PREFIX[mode];
-    const ok = VECTOR_SCALES.includes(parseInt(el(`${p}Scale`).value, 10));
+function writeControls(pane, settings) {
+    const c = key => control(pane, key);
+    c('paperSize').value = settings.paperSize;
+    c('orientation').value = settings.orientation;
+    c('scale').value = settings.scale;
+    c('layer').value = settings.layer === VECTOR_LAYER ? 'vector' : 'raster';
+    c('gridMode').value = settings.gridMode;
+    c('gridSpacing').value = settings.gridSpacing;
+    c('magneticNorth').checked = settings.magneticNorth;
+    c('magneticSpacing').value = settings.magneticSpacing;
+    const overlap = el(`${PANE_PREFIX[pane]}Overlap`);
+    if (overlap) overlap.value = settings.overlapPct;
+    updateControls(pane);
+}
+
+// The vector option exists only at the scales the vector map supports; a
+// spacing only matters while its lines are on
+function updateControls(pane) {
+    const c = key => control(pane, key);
+    const p = PANE_PREFIX[pane];
+    const ok = VECTOR_SCALES.includes(parseInt(c('scale').value, 10));
     el(`${p}MapTypeVector`).disabled = !ok;
     el(`${p}MapTypeHint`).hidden = ok;
-    if (!ok) el(`${p}MapType`).value = 'raster';
-    el(`${p}GridSpacing`).disabled = el(`${p}Grid`).value === 'off';
-    el(`${p}MagneticSpacing`).disabled = !el(`${p}Magnetic`).checked;
+    if (!ok) c('layer').value = 'raster';
+    c('gridSpacing').disabled = c('gridMode').value === 'off';
+    c('magneticSpacing').disabled = !c('magneticNorth').checked;
 }
 
-function writeBlock(mode, settings) {
-    const p = BLOCK_PREFIX[mode];
-    el(`${p}Paper`).value = settings.paperSize;
-    el(`${p}Orientation`).value = settings.orientation;
-    el(`${p}Scale`).value = settings.scale;
-    el(`${p}MapType`).value = settings.layer === VECTOR_LAYER ? 'vector' : 'raster';
-    el(`${p}Grid`).value = settings.gridMode;
-    el(`${p}GridSpacing`).value = settings.gridSpacing;
-    el(`${p}Overlap`).value = settings.overlapPct;
-    el(`${p}Magnetic`).checked = settings.magneticNorth;
-    el(`${p}MagneticSpacing`).value = settings.magneticSpacing;
-    updateBlockControls(mode);
+function readBlock(mode) {
+    return sanitizeSetSettings(mode, readControls(mode));
 }
 
 function loadBlocks() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SETS_KEY)); } catch { /* ignore */ }
-    for (const mode of ['route', 'atlas']) writeBlock(mode, sanitizeSetSettings(mode, saved?.[mode]));
+    for (const mode of ['route', 'atlas']) writeControls(mode, sanitizeSetSettings(mode, saved?.[mode]));
 }
 
 function saveBlocks() {
@@ -1215,7 +1195,7 @@ function saveBlocks() {
 }
 
 function blockChanged(mode) {
-    updateBlockControls(mode);
+    updateControls(mode);
     saveBlocks();
     if (mode === 'route') renderCover(); else renderAtlas();
     if (state.mode === mode) syncPanel();
@@ -1224,7 +1204,7 @@ function blockChanged(mode) {
 // "Create" or, when the block or the route no longer matches the sheets,
 // "Update" (with a note saying which)
 function renderSetButton(mode, disabled) {
-    const p = BLOCK_PREFIX[mode];
+    const p = PANE_PREFIX[mode];
     const made = state.madeWith[mode];
     const hasSheets = modeMaps(mode).length > 0;
     const routeMoved = hasSheets && mode === 'route' && routeChanged(made, routeKey(routeLines()));
@@ -1238,23 +1218,12 @@ function renderSetButton(mode, disabled) {
     el(`${p}Btn`).classList.toggle('btn-secondary', !todo);
 }
 
-for (const mode of ['route', 'atlas']) {
-    for (const f of BLOCK_FIELDS) {
-        el(`${BLOCK_PREFIX[mode]}${f}`).addEventListener('change', () => blockChanged(mode));
-    }
-}
-
 // Replace one mode's maps with `items` ([{ center, orientation, title }])
 // made with `settings` (the block); the other modes keep theirs. Undo brings
 // the old set back.
 function replaceSet(mode, items, settings, undoLabel) {
     const snapshot = snapshotOf(mode);
-    const base = {
-        paperSize: settings.paperSize, scale: settings.scale, margin: state.margin,
-        layer: effectiveLayer(settings.layer, settings.scale),   // vector only where it exists
-        gridMode: settings.gridMode, gridSpacing: settings.gridSpacing, mode,
-        magneticNorth: settings.magneticNorth, magneticSpacing: settings.magneticSpacing,
-    };
+    const base = sheetBase(settings, state.margin, mode);
     removeMode(mode);
     const created = items.map(({ center, orientation, title }) => createEntry(center, { ...base, orientation, title }));
     state.madeWith[mode] = { ...settings, margin: state.margin };
@@ -1523,12 +1492,11 @@ el('downloadAllBtn').addEventListener('click', async () => {
 // --- Language -------------------------------------------------------------------------
 // Option labels with numbers follow the language's digit grouping
 function formatOptions() {
-    for (const o of [...el('scale').options, ...el('coverScale').options, ...el('atlasScale').options]) {
-        o.textContent = `1:${formatNumber(Number(o.value), locale())}`;
+    const options = suffix => Object.values(PANE_PREFIX).flatMap(p => [...el(`${p}${suffix}`).options]);
+    for (const o of options('Scale')) o.textContent = `1:${formatNumber(Number(o.value), locale())}`;
+    for (const o of [...options('GridSpacing'), ...options('MagneticSpacing')]) {
+        o.textContent = `${formatNumber(Number(o.value), locale())} m`;
     }
-    const spacingSelects = ['gridSpacing', 'coverGridSpacing', 'atlasGridSpacing',
-        'magneticSpacing', 'coverMagneticSpacing', 'atlasMagneticSpacing'];
-    for (const o of spacingSelects.flatMap(id => [...el(id).options])) o.textContent = `${formatNumber(Number(o.value), locale())} m`;
 }
 
 // Globe button + menu; the current language is checked

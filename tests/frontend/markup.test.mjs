@@ -43,7 +43,7 @@ test('margin lives in Advanced, map type next to scale', () => {
     const adv = html.slice(html.indexOf('id="advanced"'));
     assert.ok(adv.indexOf('id="margin"') > 0 && adv.indexOf('id="margin"') < adv.indexOf('</details>'));
     const maps = html.slice(html.indexOf('id="modeMaps"'), html.indexOf('id="modeRoute"'));
-    assert.ok(maps.includes('id="mapType"') && !maps.includes('id="margin"'));
+    assert.ok(maps.includes('id="mapsMapType"') && !maps.includes('id="margin"'));
 });
 
 test('hidden always hides, even on elements whose class sets display', () => {
@@ -125,9 +125,9 @@ test('the info dialog closes through a dialog form and keeps its sections closed
 });
 
 test('every grid block has magnetic north lines with their own spacing', () => {
-    for (const p of ['', 'cover', 'atlas']) {
-        const box = p ? `${p}Magnetic` : 'magnetic';
-        const spacing = p ? `${p}MagneticSpacing` : 'magneticSpacing';
+    for (const p of ['maps', 'cover', 'atlas']) {
+        const box = `${p}Magnetic`;
+        const spacing = `${p}MagneticSpacing`;
         assert.match(html, new RegExp(`<input id="${box}" type="checkbox"`), box);
         assert.match(html, new RegExp(`<select id="${spacing}"[^>]*>\\s*<option value="250">`), spacing);
     }
