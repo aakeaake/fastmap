@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    ROUTE_KEY, TRACK_TOLERANCE_M, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute,
+    NO_ROUTE, ROUTE_KEY, TRACK_TOLERANCE_M, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute,
     simplifyLine, simplifyTrack, toGpx,
 } from '../../frontend/js/route.js';
 
@@ -36,12 +36,9 @@ test('toGpx escapes XML in the name', () => {
 });
 
 test('sanitizeSavedRoute round-trips and rejects junk', () => {
-    const r = {
-        name: 'Oma reitti', lines: [[[1, 2], [3, 4]]], showOnPrint: false,
-        source: 'rte', waypoints: [{ x: 5, y: 6, name: 'Kota' }],
-    };
-    assert.deepEqual(serializeRoute(r), { v: 1, ...r });
-    assert.deepEqual(sanitizeSavedRoute(serializeRoute(r)), r);
+    const route = { name: 'Oma reitti', lines: [[[1, 2], [3, 4]]], track: false, waypoints: [{ x: 5, y: 6, name: 'Kota' }] };
+    assert.deepEqual(serializeRoute(route, false), { v: 1, ...route, showOnPrint: false });
+    assert.deepEqual(sanitizeSavedRoute(serializeRoute(route, false)), { route, showOnPrint: false });
     for (const bad of [null, 42, 'x', [], {}, { v: 1, name: 'x', lines: 'no' },
                        { v: 1, name: 'x', lines: [[[1, NaN], [2, 3]]] },
                        { v: 1, name: 'x', lines: [[[1, 2], 'p']] },
@@ -52,7 +49,7 @@ test('sanitizeSavedRoute round-trips and rejects junk', () => {
     assert.equal(sanitizeSavedRoute({ v: 1, name: 'x', lines: [[[1, 2]]], showOnPrint: true }), null);
     // missing showOnPrint defaults to true, non-string name to ''
     assert.deepEqual(sanitizeSavedRoute({ v: 1, name: 5, lines: [[[1, 2], [3, 4]]] }),
-                     { name: '', lines: [[[1, 2], [3, 4]]], showOnPrint: true, source: 'drawn', waypoints: [] });
+                     { route: { name: '', lines: [[[1, 2], [3, 4]]], track: false, waypoints: [] }, showOnPrint: true });
 });
 
 test('routeKey: the same route gives the same short key, a changed one another', () => {
@@ -67,14 +64,24 @@ test('routeKey: the same route gives the same short key, a changed one another',
 });
 
 test('a route saved by an older version loads: one short line is drawn, else a track', () => {
+    const track = data => sanitizeSavedRoute({ v: 1, name: 'x', ...data }).route.track;
     const one = sanitizeSavedRoute({ v: 1, name: 'x', lines: [[[0, 0], [1, 1]]], showOnPrint: true });
-    assert.equal(one.source, 'drawn');
-    assert.deepEqual(one.waypoints, []);
-    const two = sanitizeSavedRoute({ v: 1, name: 'x', lines: [[[0, 0], [1, 1]], [[2, 2], [3, 3]]] });
-    assert.equal(two.source, 'trk');
-    const long = Array.from({ length: 101 }, (_, i) => [i, i]);
-    assert.equal(sanitizeSavedRoute({ v: 1, name: 'x', lines: [long] }).source, 'trk');
-    assert.equal(sanitizeSavedRoute({ v: 1, name: 'x', lines: [[[0, 0], [1, 1]]], source: 'bogus' }).source, 'drawn');
+    assert.equal(one.route.track, false);
+    assert.deepEqual(one.route.waypoints, []);
+    assert.equal(track({ lines: [[[0, 0], [1, 1]], [[2, 2], [3, 3]]] }), true);
+    assert.equal(track({ lines: [Array.from({ length: 101 }, (_, i) => [i, i])] }), true);
+    // saved with a source: only a track ('trk') is a track
+    assert.equal(track({ lines: [[[0, 0], [1, 1]]], source: 'trk' }), true);
+    for (const source of ['drawn', 'rte', 'wpt']) {
+        assert.equal(track({ lines: [[[0, 0], [1, 1]], [[2, 2], [3, 3]]], source }), false);
+    }
+    assert.equal(track({ lines: [[[0, 0], [1, 1]]], source: 'bogus' }), false);
+    assert.equal(track({ lines: [[[0, 0], [1, 1]]], source: 'trk', track: false }), false);
+});
+
+test('no route is empty and cannot be changed', () => {
+    assert.deepEqual(NO_ROUTE, { name: '', lines: [], track: false, waypoints: [] });
+    assert.ok(Object.isFrozen(NO_ROUTE));
 });
 
 test('sanitizeSavedRoute keeps good waypoints, drops bad ones, trims names', () => {
@@ -83,9 +90,9 @@ test('sanitizeSavedRoute keeps good waypoints, drops bad ones, trims names', () 
         waypoints: [{ x: 1, y: 2, name: 'A' }, { x: 'a', y: 2 }, null, { x: 3, y: NaN },
                     { x: 4, y: 5 }, { x: 6, y: 7, name: 'n'.repeat(60) }],
     });
-    assert.deepEqual(r.waypoints, [{ x: 1, y: 2, name: 'A' }, { x: 4, y: 5, name: '' }, { x: 6, y: 7, name: 'n'.repeat(40) }]);
+    assert.deepEqual(r.route.waypoints, [{ x: 1, y: 2, name: 'A' }, { x: 4, y: 5, name: '' }, { x: 6, y: 7, name: 'n'.repeat(40) }]);
     const many = Array.from({ length: 600 }, (_, i) => ({ x: i, y: i, name: '' }));
-    assert.equal(sanitizeSavedRoute({ v: 1, name: 'x', lines: [[[0, 0], [1, 1]]], waypoints: many }).waypoints.length, 500);
+    assert.equal(sanitizeSavedRoute({ v: 1, name: 'x', lines: [[[0, 0], [1, 1]]], waypoints: many }).route.waypoints.length, 500);
 });
 
 test('toGpx writes waypoints first and a course as rte', () => {
@@ -155,8 +162,10 @@ test('simplifyLine on a long noisy track: few points, none more than 1 m off', (
     }
 });
 
-test('simplifyTrack simplifies tracks only', () => {
+test('simplifyTrack simplifies a track, leaves any other route as it is', () => {
     const lines = [Array.from({ length: 50 }, (_, i) => [i, 0])];
-    assert.deepEqual(simplifyTrack('trk', lines), [[[0, 0], [49, 0]]]);
-    for (const source of ['drawn', 'rte', 'wpt']) assert.equal(simplifyTrack(source, lines), lines);
+    const route = { name: 'x', lines, track: true, waypoints: [] };
+    assert.deepEqual(simplifyTrack(route), { ...route, lines: [[[0, 0], [49, 0]]] });
+    const drawn = { ...route, track: false };
+    assert.equal(simplifyTrack(drawn), drawn);
 });

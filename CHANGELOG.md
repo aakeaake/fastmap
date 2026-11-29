@@ -2,6 +2,14 @@
 
 All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 
+## Unreleased
+
+### Changed
+- The route is kept as one object (name, lines, waypoints, and whether it
+  is a GPS track) instead of separate pieces, and the saved route records
+  `track: true/false` instead of where it came from. Routes saved earlier
+  load as before.
+
 ## 0.3.0 — 2026-11-29
 
 ### Added

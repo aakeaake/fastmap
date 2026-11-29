@@ -76,13 +76,13 @@ const wpt = (x, y, name) => feature('Point', [x, y, 7], name === undefined ? {} 
 
 test('readRouteFeatures: a route with waypoints', () => {
     assert.deepEqual(readRouteFeatures([wpt(5, 6, ' Kota '), rte]), {
-        source: 'rte', lines: [[[1, 1], [2, 2], [3, 3]]], waypoints: [{ x: 5, y: 6, name: 'Kota' }],
+        track: false, lines: [[[1, 1], [2, 2], [3, 3]]], waypoints: [{ x: 5, y: 6, name: 'Kota' }],
     });
 });
 
 test('readRouteFeatures: a track with a waypoint', () => {
     assert.deepEqual(readRouteFeatures([trk, wpt(5, 6, 'A')]), {
-        source: 'trk', lines: [[[10, 10], [11, 11]]], waypoints: [{ x: 5, y: 6, name: 'A' }],
+        track: true, lines: [[[10, 10], [11, 11]]], waypoints: [{ x: 5, y: 6, name: 'A' }],
     });
 });
 
@@ -94,13 +94,13 @@ test('readRouteFeatures: a track is simplified, a route is not', () => {
 
 test('readRouteFeatures: a route wins over a track', () => {
     const r = readRouteFeatures([trk, rte]);
-    assert.equal(r.source, 'rte');
+    assert.equal(r.track, false);
     assert.deepEqual(r.lines, [[[1, 1], [2, 2], [3, 3]]]);
 });
 
 test('readRouteFeatures: waypoints only become the line, in file order', () => {
     assert.deepEqual(readRouteFeatures([wpt(1, 2, 'a'), wpt(3, 4, 'b'), wpt(5, 6)]), {
-        source: 'wpt', lines: [[[1, 2], [3, 4], [5, 6]]], waypoints: [],
+        track: false, lines: [[[1, 2], [3, 4], [5, 6]]], waypoints: [],
     });
 });
 
