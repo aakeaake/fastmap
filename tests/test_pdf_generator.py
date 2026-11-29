@@ -748,6 +748,27 @@ def test_waypoints_without_route_lines(tmp_path, monkeypatch):
     assert "Lähde" in _pdf_text(out)
 
 
+def test_waypoints_off_the_page_are_left_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    out = tmp_path / "wpt-far.pdf"
+    ext = _COURSE_EXT
+    pdf_generator.generate_pdf(
+        ext,
+        paper_size="A4",
+        orientation="portrait",
+        gpx_routes=[],
+        gpx_waypoints=[
+            {"x": ext.maxx + 20000, "y": ext.miny, "name": "Kaukana"},
+            # just west of the map: the symbol is clipped but the name reaches in
+            {"x": ext.minx - 20, "y": (ext.miny + ext.maxy) / 2, "name": "Reunalla"},
+        ],
+        out_pdf_path=str(out),
+    )
+    text = _pdf_text(out)
+    assert "Kaukana" not in text
+    assert "Reunalla" in text
+
+
 def test_multi_pdf_passes_course_kwargs(tmp_path, monkeypatch):
     monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
     out = tmp_path / "multi.pdf"

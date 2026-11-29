@@ -28,6 +28,7 @@ from fastmap.services.course_geometry import (
     start_triangle,
 )
 from fastmap.services.print_layout import Extent
+from fastmap.vector.draw import MapFrame
 
 _NUMBER_FONT = "Helvetica-Bold"
 _NAME_FONT = "Helvetica"
@@ -70,8 +71,8 @@ def _draw_course(c: canvas.Canvas, pts: list[tuple[float, float]], width: float)
     tri = start_triangle(start, pts[1], START_SIDE_MM * mm)
     p = c.beginPath()
     p.moveTo(*tri[0])
-    p.lineTo(*tri[1])
-    p.lineTo(*tri[2])
+    for q in tri[1:]:
+        p.lineTo(*q)
     p.close()
     c.drawPath(p, stroke=1, fill=0)
     for r in finish_r:
@@ -91,14 +92,27 @@ def _draw_course(c: canvas.Canvas, pts: list[tuple[float, float]], width: float)
         _dot(c, x, y, width)
 
 
-def _draw_waypoints(c: canvas.Canvas, pts: list[tuple[float, float, str]], width: float) -> None:
+def _draw_waypoints(
+    c: canvas.Canvas, frame: MapFrame, waypoints: Sequence[dict], width: float
+) -> None:
+    """Waypoint circles with their names to the right; ones whose symbol and
+    name fall wholly outside the map box are left out (the clip would hide them)."""
     size = WAYPOINT_NAME_H_MM * mm
     c.setFont(_NAME_FONT, size)
-    for x, y, name in pts:
-        c.circle(x, y, CONTROL_D_MM / 2 * mm, stroke=1, fill=0)
+    r = CONTROL_D_MM / 2 * mm
+    name_dx = r + 1 * mm
+    for wp in waypoints:
+        x, y = frame.to_pt(wp["x"], wp["y"])
+        name = wp.get("name", "")
+        right = x + name_dx + c.stringWidth(name, _NAME_FONT, size) if name else x + r
+        if right < frame.x0 or x - r > frame.x0 + frame.w:
+            continue
+        if y + r < frame.y0 or y - r > frame.y0 + frame.h:
+            continue
+        c.circle(x, y, r, stroke=1, fill=0)
         _dot(c, x, y, width)
         if name:
-            _halo_text(c, x + (CONTROL_D_MM / 2 + 1) * mm, y - 0.35 * size, name, centred=False)
+            _halo_text(c, x + name_dx, y - 0.35 * size, name, centred=False)
 
 
 def draw_route(
@@ -117,37 +131,28 @@ def draw_route(
     opacity: float,
 ) -> None:
     """Draw the route and waypoints into the map box (x0, y0, w, h), clipped to it."""
-    ext_w = extent.maxx - extent.minx
-    ext_h = extent.maxy - extent.miny
-    if ext_w <= 0 or ext_h <= 0 or not (routes or waypoints):
+    if extent.width_m <= 0 or extent.height_m <= 0 or not (routes or waypoints):
         return
+    frame = MapFrame(extent, x0, y0, w, h)
 
-    def project(gx: float, gy: float) -> tuple[float, float]:
-        return (gx - extent.minx) / ext_w * w + x0, (gy - extent.miny) / ext_h * h + y0
+    with frame.clipped(c):
+        color = Color(*rgb, alpha=opacity)
+        c.setStrokeColor(color)
+        c.setFillColor(color)
+        c.setLineWidth(width)
 
-    c.saveState()
-    clip = c.beginPath()
-    clip.rect(x0, y0, w, h)
-    c.clipPath(clip, stroke=0, fill=0)
-    color = Color(*rgb, alpha=opacity)
-    c.setStrokeColor(color)
-    c.setFillColor(color)
-    c.setLineWidth(width)
+        if look == "course" and len(routes) == 1 and len(routes[0]) >= 2:
+            _draw_course(c, [frame.to_pt(p[0], p[1]) for p in routes[0]], width)
+        else:
+            for route in routes:
+                pts = [frame.to_pt(gx, gy) for gx, gy in route]
+                if not pts:
+                    continue
+                p = c.beginPath()
+                p.moveTo(*pts[0])
+                for q in pts[1:]:
+                    p.lineTo(*q)
+                c.drawPath(p, stroke=1, fill=0)
 
-    if look == "course" and len(routes) == 1 and len(routes[0]) >= 2:
-        _draw_course(c, [project(p[0], p[1]) for p in routes[0]], width)
-    else:
-        for route in routes:
-            p = c.beginPath()
-            for i, (gx, gy) in enumerate(route):
-                px, py = project(gx, gy)
-                if i == 0:
-                    p.moveTo(px, py)
-                else:
-                    p.lineTo(px, py)
-            c.drawPath(p, stroke=1, fill=0)
-
-    if waypoints:
-        pts = [(*project(wp["x"], wp["y"]), wp.get("name", "")) for wp in waypoints]
-        _draw_waypoints(c, pts, width)
-    c.restoreState()
+        if waypoints:
+            _draw_waypoints(c, frame, waypoints, width)
