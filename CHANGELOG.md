@@ -31,6 +31,9 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
   ("Route changed — the maps still follow the old one") and offers Update.
 
 ### Changed
+- PDFs with many GPX waypoints are smaller and faster: waypoints that fall
+  outside a page are no longer drawn on it. Waypoint names from saved routes
+  are trimmed like imported ones.
 - The route is drawn in its chosen colour, fully opaque, instead of the
   default blue.
 - Route mode only covers the route with maps; the route itself is in the
