@@ -6,8 +6,9 @@ FMI's national model is built from ground and aircraft measurements, so it
 includes the bedrock magnetism global models leave out. Points are the centres of 12 km map cells
 in ETRS-TM35FIN, each with its declination at the epoch and its yearly change.
 
-The file is pushed forward with each point's yearly change; replace it with a
-newer one about every five years (a warning is logged after that).
+The file's ``#Epoch`` line gives the year its values are for; they are pushed
+forward with each point's yearly change. Replace the file with a newer one
+about every five years (a warning is logged after that).
 """
 
 from __future__ import annotations
@@ -19,7 +20,6 @@ from math import floor, hypot
 
 log = logging.getLogger(__name__)
 
-EPOCH = 2026.0
 _FILE = "fmi_declination_2026.csv"
 _STEP = 12000  # metres between grid points
 _E0, _N0 = 62000, 6600000  # south-west corner of the grid's lattice
@@ -28,18 +28,38 @@ _REACH = _NEAREST_MAX_M // _STEP  # grid steps a 25 km radius can span
 _FRESH_YEARS = 5
 
 
-@cache
-def _grid() -> dict[tuple[int, int], tuple[float, float]]:
-    """(east, north) -> (declination at EPOCH, yearly change), degrees."""
+def _parse(text: str) -> tuple[float, dict[tuple[int, int], tuple[float, float]]]:
+    """FMI's file -> (epoch, {(east, north): (declination at the epoch,
+    yearly change)}), degrees. A file without its ``#Epoch`` line is refused:
+    guessing the year would shift every value by years of change."""
+    year = None
     grid = {}
-    text = (files("fastmap.services") / _FILE).read_text(encoding="utf-8")
     for line in text.splitlines():
+        if line.startswith("#Epoch"):
+            year = float(line.split()[1])
         if not line.strip() or line.startswith("#"):
             continue
         cols = line.split("\t")
         east, north = round(float(cols[0])), round(float(cols[1]))
         grid[(east, north)] = (float(cols[5]), float(cols[6]))
-    return grid
+    if year is None:
+        raise ValueError(f"no #Epoch line in {_FILE}")
+    return year, grid
+
+
+@cache
+def _load() -> tuple[float, dict[tuple[int, int], tuple[float, float]]]:
+    return _parse((files("fastmap.services") / _FILE).read_text(encoding="utf-8"))
+
+
+def epoch() -> float:
+    """The year the file's values are for (its ``#Epoch`` line)."""
+    return _load()[0]
+
+
+def _grid() -> dict[tuple[int, int], tuple[float, float]]:
+    """(east, north) -> (declination at the epoch, yearly change), degrees."""
+    return _load()[1]
 
 
 @cache
@@ -87,7 +107,7 @@ def _near_data(x: float, y: float, i: int, j: int) -> bool:
 def _warn_old(year: int) -> None:
     log.warning(
         "FMI declination file (epoch %.1f) is over %d years old in %d: replace %s",
-        EPOCH,
+        epoch(),
         _FRESH_YEARS,
         year,
         _FILE,
@@ -101,10 +121,10 @@ def declination_at(x: float, y: float, year: float) -> float | None:
 
     Past the coast and borders, missing grid points are filled from the data
     points around them (see ``_filled``), so values stay continuous."""
-    if year > EPOCH + _FRESH_YEARS:
+    if year > epoch() + _FRESH_YEARS:
         _warn_old(int(year))
     grid = _grid()
-    dt = year - EPOCH
+    dt = year - epoch()
 
     i = floor((x - _E0) / _STEP)
     j = floor((y - _N0) / _STEP)
