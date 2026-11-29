@@ -469,7 +469,7 @@ def test_footer_line_is_below_the_map_and_has_no_box(tmp_path, monkeypatch):
     texts = {t: (x, y) for x, y, t, _ in _text_ops(content)}
     left = next(t for t in texts if t.startswith("Test Map · "))
     assert re.fullmatch(
-        rf"Test Map · {format_scale_label(result.actual_scale)} · kok\. [+−]?\d+°", left
+        rf"Test Map · {format_scale_label(result.actual_scale)} · KOK [+−]?\d+°", left
     )
     right = pdf_generator.attribution()
     assert right in texts
@@ -484,7 +484,7 @@ def test_footer_without_title_shows_scale_and_correction(tmp_path, monkeypatch):
     result, content = _footer_pdf(tmp_path, monkeypatch, title=None)
     texts = [t for _, _, t, _ in _text_ops(content)]
     scale = re.escape(format_scale_label(result.actual_scale))
-    assert any(re.fullmatch(rf"{scale} · kok\. [+−]?\d+°", t) for t in texts)
+    assert any(re.fullmatch(rf"{scale} · KOK [+−]?\d+°", t) for t in texts)
 
 
 def test_long_title_is_shortened_not_overlapping(tmp_path, monkeypatch):
@@ -493,7 +493,7 @@ def test_long_title_is_shortened_not_overlapping(tmp_path, monkeypatch):
     left = next(t for t in ops if t.startswith("Pitkä"))
     right = pdf_generator.attribution()
     # only the title is shortened; the scale is never cut
-    assert re.fullmatch(r"Pitkä otsikko.*… · 1 : \d+ \d{3} · kok\. [+−]?\d+°", left)
+    assert re.fullmatch(r"Pitkä otsikko.*… · 1 : \d+ \d{3} · KOK [+−]?\d+°", left)
     assert ops[left] + stringWidth(left, "Courier", 7) + 2 * mm <= ops[right] + 0.01
 
 
@@ -762,7 +762,7 @@ def test_multi_pdf_passes_course_kwargs(tmp_path, monkeypatch):
     assert "Torni" in _pdf_text(out)
 
 
-# --- Total correction (kok.) and magnetic north lines --------------------------
+# --- Total correction (KOK) and magnetic north lines ---------------------------
 
 _MN_EXT = Extent(428100, 6665230, 431900, 6670770)
 
@@ -805,7 +805,7 @@ def test_footer_has_kok(tmp_path, monkeypatch):
     )
     text = _text(out)
     assert _expected_kok(_MN_EXT) in text
-    assert "kok. +" in text
+    assert "KOK +" in text
 
 
 def test_footer_long_title_keeps_scale_and_kok(tmp_path, monkeypatch):
@@ -819,7 +819,7 @@ def test_footer_long_title_keeps_scale_and_kok(tmp_path, monkeypatch):
         out_pdf_path=str(out),
     )
     text = _text(out)
-    assert "1 : " in text and "kok." in text and "…" in text
+    assert "1 : " in text and "KOK" in text and "…" in text
 
 
 def _grey_xs(img, row):
@@ -940,3 +940,20 @@ def test_grid_beside_magnetic_lines_is_light_blue(monkeypatch):
     blue = pdf_generator._GRID_BLUE
     [(r, g, b)] = _stroke_colors(monkeypatch, grid={"color": blue})
     assert (r, g, b) == (round(0x6F / 255, 3), round(0xA8 / 255, 3), round(0xE6 / 255, 3))
+
+
+def test_outside_finland_no_kok_and_no_magnetic_lines(tmp_path, monkeypatch):
+    monkeypatch.setattr(pdf_generator, "render_extent_image", _white)
+    drawn = []
+    monkeypatch.setattr(pdf_generator, "_draw_magnetic_lines", lambda *a, **k: drawn.append(1))
+    out = tmp_path / "away.pdf"
+    pdf_generator.generate_pdf(
+        Extent(990000, 6690000, 994000, 6695500),
+        paper_size="A4",
+        orientation="portrait",
+        magnetic_north=True,
+        out_pdf_path=str(out),
+    )
+    assert "KOK" not in _text(out)
+    assert "1 : " in _text(out)
+    assert drawn == []

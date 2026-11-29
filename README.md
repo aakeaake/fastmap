@@ -152,8 +152,9 @@ MML requests are retried up to 3 attempts (not read timeouts). See
   with their own spacing, in black. With a grid on as well, the grid turns
   light blue.
 * **Footer:** title, scale and the total correction from grid north to
-  magnetic north ("kok. +12°", World Magnetic Model 2025, for the sheet's
-  centre and the print date).
+  magnetic north ("KOK +12°": the Finnish Meteorological Institute's
+  declination grid plus the TM35FIN grid convergence, for the sheet's
+  centre and the print date). Left out for a sheet outside Finland.
 * **Route mode.** Load or draw a **GPX route** (shown on the preview and,
   unless turned off under *Route on printouts*, printed on every map with
   your colour, width and opacity). Pick paper, orientation (per sheet, or the
@@ -194,9 +195,9 @@ Each generated PDF contains:
 
 * The map raster filling the area inside the margins exactly, except for a
   3 mm band at the bottom (no frame or border).
-* **Footer line** in that band, below the map, in Courier: `title · scale`
-  on the left (just the scale without a title; a long title is shortened
-  with "…") and `© Maanmittauslaitos MM/YYYY` on the right.
+* **Footer line** in that band, below the map, in Courier:
+  `title · scale · KOK +12°` on the left (without a title, the rest; a long
+  title is shortened with "…") and `© Maanmittauslaitos MM/YYYY` on the right.
 * **Grid lines** (optional) — thin grey lines at the selected spacing, with
   optional coordinate labels in TM35FIN metres ÷ 100 (E 385 500 → `3855`,
   N 6 672 500 → `66725`). Labels sit outside the map, in the margin: east
@@ -317,3 +318,10 @@ git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z
 
 Map data © Maanmittauslaitos, licensed CC BY 4.0. Every generated PDF carries
 the required attribution.
+
+Magnetic declination: [Finnish Meteorological Institute
+(Ilmatieteenlaitos)](https://www.ilmatieteenlaitos.fi/eranto-suomessa),
+"Suomen erantohila" 2026, licensed CC BY 4.0, bundled unchanged as
+`src/fastmap/services/fmi_declination_2026.csv`. The app credits it in the info
+popup. The values are moved forward with each point's yearly change;
+replace the file with a newer one about every five years.

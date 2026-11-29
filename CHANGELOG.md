@@ -6,9 +6,9 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 
 ### Added
 - Every printed map gives the total correction from grid north to magnetic
-  north for its sheet in the footer ("kok. +12°"), for compass use. It is
-  worked out for the sheet's centre and the print date with the World
-  Magnetic Model 2025.
+  north for its sheet in the footer ("KOK +12°"), for compass use. It is
+  worked out for the sheet's centre and the print date from the Finnish
+  Meteorological Institute's declination grid (credited in the info popup).
 - Magnetic north lines: north–south lines turned to magnetic north, with
   their own spacing (250 m – 2 km), in Maps, Route and Atlas. They combine
   with any grid. They print black; with both on, the coordinate grid

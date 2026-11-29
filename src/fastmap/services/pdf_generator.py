@@ -409,7 +409,7 @@ def _draw_page(
         margin_mm=margin_mm,
         **blue,
     )
-    if magnetic_north:
+    if magnetic_north and angle is not None:  # no lines without a known angle
         _draw_magnetic_lines(c, extent, x0, y0, w, h, angle_deg=angle, spacing_m=magnetic_spacing_m)
 
     # optional GPX route (line or course) and waypoints
@@ -429,7 +429,9 @@ def _draw_page(
     )
 
     # The scale and the correction are never shortened; only the title is
-    footer_label = f"{format_scale_label(scale_value)} · {format_correction(angle)}"
+    footer_label = format_scale_label(scale_value)
+    if angle is not None:  # None outside Finland's declination grid
+        footer_label += f" · {format_correction(angle)}"
     _draw_footer(c, x0, margin, w, title, footer_label, attribution_text)
 
     return scale_value

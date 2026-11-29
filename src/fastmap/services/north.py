@@ -1,8 +1,8 @@
-"""Total correction ("kokonaiskorjaus", "kok."): the angle from the map's grid
+"""Total correction ("kokonaiskorjaus", KOK): the angle from the map's grid
 north (TM35FIN) to magnetic north, for compass use and magnetic north lines.
 
-total = declination (true -> magnetic north, WMM2025) - grid convergence
-(true -> grid north), in degrees, positive east (clockwise).
+total = declination (true -> magnetic north, FMI's Finnish grid) - grid
+convergence (true -> grid north), in degrees, positive east (clockwise).
 """
 
 from __future__ import annotations
@@ -10,8 +10,8 @@ from __future__ import annotations
 from datetime import date
 from math import floor
 
-from fastmap.services.geomag import declination
-from fastmap.services.tm35 import convergence, to_lat_lon
+from fastmap.services.declination import declination_at
+from fastmap.services.tm35 import convergence
 
 
 def decimal_year(d: date) -> float:
@@ -21,15 +21,16 @@ def decimal_year(d: date) -> float:
     return d.year + (d - start).days / days
 
 
-def total_correction(x: float, y: float, when: date) -> float:
-    """Grid north -> magnetic north at EPSG:3067 (x, y) on ``when``, degrees, east positive."""
-    lat, lon = to_lat_lon(x, y)
-    return declination(lat, lon, decimal_year(when)) - convergence(x, y)
+def total_correction(x: float, y: float, when: date) -> float | None:
+    """Grid north -> magnetic north at EPSG:3067 (x, y) on ``when``, degrees,
+    east positive; None outside Finland's declination grid."""
+    d = declination_at(x, y, decimal_year(when))
+    return None if d is None else d - convergence(x, y)
 
 
 def format_correction(deg: float) -> str:
-    """'kok. +12°': whole degrees, half away from zero, sign unless zero."""
+    """'KOK +12°': whole degrees, half away from zero, sign unless zero."""
     whole = int(floor(abs(deg) + 0.5))
     if whole == 0:
-        return "kok. 0°"
-    return f"kok. {'+' if deg > 0 else '−'}{whole}°"
+        return "KOK 0°"
+    return f"KOK {'+' if deg > 0 else '−'}{whole}°"
