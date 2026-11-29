@@ -71,6 +71,8 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
   overload errors like the PDF renderer does.
 
 ### Fixed
+- The year FMI's declination data is for is read from the file's `#Epoch`
+  line, so a newer file cannot be pushed forward from the wrong year.
 - Vector maps fill the sea blue. The style left sea areas out of the water
   fill (its source fills them from OpenStreetMap, which fastmap doesn't use),
   so the sea printed white with only a shoreline.

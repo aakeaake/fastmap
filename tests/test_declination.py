@@ -3,15 +3,29 @@ from itertools import pairwise
 import pytest
 
 from fastmap.services import declination
-from fastmap.services.declination import EPOCH, declination_at
+from fastmap.services.declination import _parse, declination_at, epoch
 
 # Values from FMI's Suomen_erantohila_2026.csv (epoch 2026.0)
 HELSINKI_KLUUVI = (386000, 6672000)  # 9.84°, +0.14°/year
 NUORGAM = (530000, 7776000)  # 15.54°, +0.26°/year, on the grid's top row
 
 
-def test_epoch():
-    assert EPOCH == 2026.0
+def test_epoch_is_read_from_the_file():
+    assert epoch() == 2026.0
+
+
+ROW = " 386000\t6672000\t 24.94\t 60.17\tK\t 9.84\t 0.14\t"
+
+
+def test_parse_reads_the_epoch_line():
+    year, grid = _parse(f"#Epoch 2031.0\n#header\n{ROW}\n")
+    assert year == 2031.0
+    assert grid == {(386000, 6672000): (9.84, 0.14)}
+
+
+def test_parse_without_an_epoch_line_fails():
+    with pytest.raises(ValueError, match="#Epoch"):
+        _parse(f"#header\n{ROW}\n")
 
 
 def test_value_at_a_grid_point():
