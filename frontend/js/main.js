@@ -17,7 +17,7 @@ import { createInfo } from './info.js';
 import { createLangMenu } from './lang-menu.js';
 import { createNotices } from './notices.js';
 import { createPanes } from './panes.js';
-import { CONTROL_SUFFIX, pickSheetSettings, sanitizeSheetSettings, sheetBase } from './print-settings.js';
+import { CONTROL_SUFFIX, OPTION_VALUES, pickSheetSettings, sanitizeSheetSettings, sheetBase } from './print-settings.js';
 import { createRouteCard } from './route-card.js';
 import { MAX_BATCH, coverTitle, planCover } from './cover.js';
 import { routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
@@ -686,6 +686,7 @@ el('centerBtn').addEventListener('click', () => {
 // Size the sheet first: newMap() places the first map in the visible area
 sheet.setSheet(sheet.state);
 state.mode = panes.getMode();
+formatOptions();
 loadBlocks();
 if (!loadSnapshot(savedSnapshot()) && state.mode === 'maps') newMap();
 el('margin').value = state.margin;
@@ -1490,12 +1491,19 @@ el('downloadAllBtn').addEventListener('click', async () => {
 });
 
 // --- Language -------------------------------------------------------------------------
-// Option labels with numbers follow the language's digit grouping
+// The scale and spacing options, labelled with the language's digit grouping; the
+// selected value is kept (a fresh select shows the default)
 function formatOptions() {
-    const options = suffix => Object.values(PANE_PREFIX).flatMap(p => [...el(`${p}${suffix}`).options]);
-    for (const o of options('Scale')) o.textContent = `1:${formatNumber(Number(o.value), locale())}`;
-    for (const o of [...options('GridSpacing'), ...options('MagneticSpacing')]) {
-        o.textContent = `${formatNumber(Number(o.value), locale())} m`;
+    const label = { Scale: n => `1:${formatNumber(n, locale())}`, GridSpacing: n => `${formatNumber(n, locale())} m`,
+        MagneticSpacing: n => `${formatNumber(n, locale())} m` };
+    const fallback = { Scale: DEFAULTS.scale, GridSpacing: DEFAULTS.gridSpacing, MagneticSpacing: DEFAULTS.magneticSpacing };
+    for (const [suffix, values] of Object.entries(OPTION_VALUES)) {
+        for (const p of Object.values(PANE_PREFIX)) {
+            const select = el(`${p}${suffix}`);
+            const keep = select.value || String(fallback[suffix]);
+            select.replaceChildren(...values.map(n => new Option(label[suffix](n), n)));
+            select.value = keep;
+        }
     }
 }
 

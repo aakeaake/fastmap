@@ -1,7 +1,7 @@
 // The print settings every sheet has, in one list: which keys they are and how
 // saved or typed values are checked. Pure, so it runs in Node tests.
 import {
-    GRID_MODES, GRID_SPACINGS, LAYERS, MAGNETIC_SPACINGS, ORIENTATIONS, PAPER_MM, DEFAULTS,
+    GRID_MODES, GRID_SPACINGS, LAYERS, MAGNETIC_SPACINGS, ORIENTATIONS, PAPER_MM, DEFAULTS, SCALES,
 } from './constants.js';
 import { effectiveLayer } from './layer.js';
 
@@ -15,6 +15,9 @@ export const CONTROL_SUFFIX = {
     paperSize: 'Paper', orientation: 'Orientation', scale: 'Scale', layer: 'MapType',
     gridMode: 'Grid', gridSpacing: 'GridSpacing', magneticNorth: 'Magnetic', magneticSpacing: 'MagneticSpacing',
 };
+
+// The choices of the selects whose options are built in main.js (keyed by control suffix)
+export const OPTION_VALUES = { Scale: SCALES, GridSpacing: GRID_SPACINGS, MagneticSpacing: MAGNETIC_SPACINGS };
 
 // The sheet settings of `src`, nothing else
 export function pickSheetSettings(src) {

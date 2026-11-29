@@ -129,7 +129,15 @@ test('every grid block has magnetic north lines with their own spacing', () => {
         const box = `${p}Magnetic`;
         const spacing = `${p}MagneticSpacing`;
         assert.match(html, new RegExp(`<input id="${box}" type="checkbox"`), box);
-        assert.match(html, new RegExp(`<select id="${spacing}"[^>]*>\\s*<option value="250">`), spacing);
+        assert.match(html, new RegExp(`<select id="${spacing}"[^>]*>\\s*</select>`), spacing);
+    }
+});
+
+test('scale and spacing selects are empty: main.js builds their options', () => {
+    for (const p of ['maps', 'cover', 'atlas']) {
+        for (const sfx of ['Scale', 'GridSpacing', 'MagneticSpacing']) {
+            assert.match(html, new RegExp(`<select id="${p}${sfx}"[^>]*>\\s*</select>`), `${p}${sfx}`);
+        }
     }
 });
 

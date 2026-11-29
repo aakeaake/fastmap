@@ -17,6 +17,7 @@ export const ORIENTATIONS = ['portrait', 'landscape'];
 export const MODES = ['maps', 'route', 'atlas'];
 export const VECTOR_LAYER = 'maastokartta_vektori';
 // The vector map is drawn at exactly these scales only.
+export const SCALES = [10000, 15000, 20000, 25000, 30000, 40000, 50000];
 export const VECTOR_SCALES = [25000, 50000];
 export const LAYERS = ['maastokartta', VECTOR_LAYER, 'taustakartta', 'selkokartta', 'ortokuva'];
 export const GRID_MODES = ['off', 'vertical', 'vertical_coords', 'full', 'full_coords'];

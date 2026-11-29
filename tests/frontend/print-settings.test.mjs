@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS } from '../../frontend/js/constants.js';
 import {
-    CONTROL_SUFFIX, SHEET_KEYS, pickSheetSettings, sanitizeSheetSettings, sheetBase,
+    DEFAULTS, GRID_SPACINGS, MAGNETIC_SPACINGS, VECTOR_SCALES,
+} from '../../frontend/js/constants.js';
+import {
+    CONTROL_SUFFIX, OPTION_VALUES, SHEET_KEYS, pickSheetSettings, sanitizeSheetSettings, sheetBase,
 } from '../../frontend/js/print-settings.js';
 import { sanitizeSavedMap } from '../../frontend/js/saved.js';
 
@@ -59,4 +61,10 @@ test('sheetBase keeps vector only where it exists', () => {
 
 test('every sheet key has a control suffix', () => {
     assert.deepEqual(Object.keys(CONTROL_SUFFIX), SHEET_KEYS);
+});
+
+test('spacing options come from the constants', () => {
+    assert.deepEqual(OPTION_VALUES.MagneticSpacing, MAGNETIC_SPACINGS);
+    assert.deepEqual(OPTION_VALUES.GridSpacing, GRID_SPACINGS);
+    for (const v of [...VECTOR_SCALES, DEFAULTS.scale]) assert.ok(OPTION_VALUES.Scale.includes(v), v);
 });
