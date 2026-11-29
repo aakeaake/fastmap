@@ -978,3 +978,63 @@ def test_outside_finland_no_kok_and_no_magnetic_lines(tmp_path, monkeypatch):
     assert "KOK" not in _text(out)
     assert "1 : " in _text(out)
     assert drawn == []
+
+
+def test_generate_pdf_rejects_unknown_option(tmp_path):
+    ext = Extent(429000, 6666000, 431000, 6669000)
+    with pytest.raises(TypeError, match="magnetic_nort"):
+        pdf_generator.generate_pdf(
+            ext,
+            paper_size="A4",
+            orientation="portrait",
+            magnetic_nort=True,
+            out_pdf_path=str(tmp_path / "x.pdf"),
+        )
+
+
+def test_generate_pdf_rejects_unknown_layer_before_rendering(tmp_path, monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("rendered")
+
+    monkeypatch.setattr(pdf_generator, "render_extent_image", boom)
+    ext = Extent(429000, 6666000, 431000, 6669000)
+    with pytest.raises(ValueError, match="Unknown layer"):
+        pdf_generator.generate_pdf(
+            ext,
+            paper_size="Z9",
+            orientation="portrait",
+            layer="nope",
+            out_pdf_path=str(tmp_path / "x.pdf"),
+        )
+
+
+def test_page_options_from_request_kwargs():
+    opts = pdf_generator.PageOptions.from_kwargs(
+        {"layer": "maastokartta", "dpi": None, "gpx_routes": None, "magnetic_north": True}
+    )
+    assert opts == pdf_generator.PageOptions(magnetic_north=True)
+
+
+def _pdf_title(path):
+    import subprocess
+
+    out = subprocess.run(["pdfinfo", str(path)], check=True, capture_output=True)
+    for line in out.stdout.decode().splitlines():
+        if line.startswith("Title:"):
+            return line.split(":", 1)[1].strip()
+    return None
+
+
+def test_generate_pdf_title_unchanged(tmp_path, monkeypatch):
+    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    ext = Extent(429000, 6666000, 431000, 6669000)
+    plain = tmp_path / "plain.pdf"
+    named = tmp_path / "named.pdf"
+    res = pdf_generator.generate_pdf(
+        ext, paper_size="A4", orientation="portrait", out_pdf_path=str(plain)
+    )
+    pdf_generator.generate_pdf(
+        ext, paper_size="A4", orientation="portrait", title="My map", out_pdf_path=str(named)
+    )
+    assert _pdf_title(plain) == f"FastMap {format_scale_label(res.actual_scale)}"
+    assert _pdf_title(named) == "My map"
