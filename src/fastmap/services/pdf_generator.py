@@ -16,7 +16,8 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field, fields
 from datetime import date, datetime
 from typing import Protocol
 from zoneinfo import ZoneInfo
@@ -344,6 +345,40 @@ def _vector_drawer(extent: Extent, scale: int) -> MapDrawer:
     return draw
 
 
+@dataclass(frozen=True)
+class PageOptions:
+    """Overlay options of one page: grid, GPX route and magnetic north lines."""
+
+    grid_mode: str = "off"
+    grid_spacing_m: int = 1000
+    gpx_routes: list = field(default_factory=list)
+    gpx_color: str = "#ff00ff"
+    gpx_width: float = 5
+    gpx_opacity: float = 0.6
+    gpx_look: str = "line"
+    gpx_waypoints: list = field(default_factory=list)
+    magnetic_north: bool = False
+    magnetic_spacing_m: int = 1000
+
+    @classmethod
+    def from_kwargs(cls, kwargs: Mapping) -> PageOptions:
+        """Pick the overlay options out of request-style keywords.
+
+        Other keys (layer, dpi, title, ...) are ignored: the API passes every
+        request field. ``None`` routes/waypoints mean none.
+        """
+        picked = {f.name: kwargs[f.name] for f in fields(cls) if f.name in kwargs}
+        for key in ("gpx_routes", "gpx_waypoints"):
+            if picked.get(key, []) is None:
+                picked[key] = []
+        return cls(**picked)
+
+
+_PAGE_KEYWORDS = frozenset(
+    {"paper_size", "orientation", "layer", "dpi", "zoom_level", "margin_mm", "title"}
+)
+
+
 def _draw_page(
     c: canvas.Canvas,
     draw_map: MapDrawer,
@@ -354,16 +389,7 @@ def _draw_page(
     margin_mm: float,
     title: str | None,
     attribution_text: str,
-    grid_mode: str = "off",
-    grid_spacing_m: int = 1000,
-    gpx_routes: list[list[list[float]]] | None = None,
-    gpx_color: str = "#ff00ff",
-    gpx_width: float = 5,
-    gpx_opacity: float = 0.6,
-    gpx_look: str = "line",
-    gpx_waypoints: list[dict] | None = None,
-    magnetic_north: bool = False,
-    magnetic_spacing_m: int = 1000,
+    options: PageOptions,
     when: date | None = None,
 ) -> int:
     """Draw one full page: map, footer line below it. Returns true scale.
@@ -394,13 +420,15 @@ def _draw_page(
         y0,
         w,
         h,
-        mode=grid_mode,
-        spacing_m=grid_spacing_m,
+        mode=options.grid_mode,
+        spacing_m=options.grid_spacing_m,
         margin_mm=margin_mm,
-        color=_GRID_BLUE if magnetic_north else None,
+        color=_GRID_BLUE if options.magnetic_north else None,
     )
-    if magnetic_north and angle is not None:  # no lines without a known angle
-        _draw_magnetic_lines(c, extent, x0, y0, w, h, angle_deg=angle, spacing_m=magnetic_spacing_m)
+    if options.magnetic_north and angle is not None:  # no lines without a known angle
+        _draw_magnetic_lines(
+            c, extent, x0, y0, w, h, angle_deg=angle, spacing_m=options.magnetic_spacing_m
+        )
 
     # optional GPX route (line or course) and waypoints
     draw_route(
@@ -410,12 +438,12 @@ def _draw_page(
         y0,
         w,
         h,
-        routes=gpx_routes or [],
-        look=gpx_look,
-        waypoints=gpx_waypoints or [],
-        rgb=_parse_hex_color(gpx_color),
-        width=gpx_width,
-        opacity=gpx_opacity,
+        routes=options.gpx_routes,
+        look=options.gpx_look,
+        waypoints=options.gpx_waypoints,
+        rgb=_parse_hex_color(options.gpx_color),
+        width=options.gpx_width,
+        opacity=options.gpx_opacity,
     )
 
     # The scale and the correction are never shortened; only the title is
@@ -427,81 +455,30 @@ def _draw_page(
     return scale_value
 
 
-def generate_pdf(
-    extent: Extent,
-    *,
-    paper_size: str,
-    orientation: str,
-    layer: str = "maastokartta",
-    dpi: int | None = None,
-    zoom_level: int | None = None,
-    margin_mm: float = 7.0,
-    title: str | None = None,
-    out_pdf_path: str = "map.pdf",
-    grid_mode: str = "off",
-    grid_spacing_m: int = 1000,
-    gpx_routes: list[list[list[float]]] | None = None,
-    gpx_color: str = "#ff00ff",
-    gpx_width: float = 5,
-    gpx_opacity: float = 0.6,
-    gpx_look: str = "line",
-    gpx_waypoints: list[dict] | None = None,
-    magnetic_north: bool = False,
-    magnetic_spacing_m: int = 1000,
-) -> PrintResult:
+def generate_pdf(extent: Extent, *, out_pdf_path: str = "map.pdf", **kwargs) -> PrintResult:
     """Render ``extent`` and write a scaled PDF page.
 
-    Returns a PrintResult with the true printed scale.
+    Keywords: ``paper_size`` and ``orientation`` (required), ``layer``,
+    ``dpi``, ``zoom_level``, ``margin_mm``, ``title`` and every
+    :class:`PageOptions` field. Returns a PrintResult with the true printed
+    scale.
     """
-    if layer not in MML_LAYERS:
-        raise ValueError(f"Unknown layer '{layer}'")
-    _parse_hex_color(gpx_color)  # fail before the slow tile download
-
-    page_w_mm, page_h_mm = oriented_page_mm(paper_size, orientation)
-    if layer == VECTOR_LAYER:
-        draw_map = _vector_drawer(extent, _vector_scale(extent, paper_size, orientation, margin_mm))
-        img = None
-    else:
-        img = _render_raster(extent, page_w_mm, margin_mm, dpi, zoom_level, layer)
-        draw_map = _raster_drawer(img)
-
+    unknown = kwargs.keys() - _PAGE_KEYWORDS - {f.name for f in fields(PageOptions)}
+    if unknown:
+        raise TypeError(f"generate_pdf() got unexpected keyword(s): {', '.join(sorted(unknown))}")
+    missing = {"paper_size", "orientation"} - kwargs.keys()
+    if missing:
+        raise TypeError(f"generate_pdf() missing keyword(s): {', '.join(sorted(missing))}")
     nominal_title = format_scale_label(
-        actual_scale(extent, content_area_mm(paper_size, orientation, margin_mm)[0])
+        actual_scale(
+            extent,
+            content_area_mm(
+                kwargs["paper_size"], kwargs["orientation"], kwargs.get("margin_mm", 7.0)
+            )[0],
+        )
     )
-    c = canvas.Canvas(out_pdf_path, pagesize=(page_w_mm * mm, page_h_mm * mm))
-    c.setTitle(title or f"FastMap {nominal_title}")
-    scale_value = _draw_page(
-        c,
-        draw_map,
-        extent,
-        paper_size=paper_size,
-        orientation=orientation,
-        margin_mm=margin_mm,
-        title=title,
-        attribution_text=attribution(),
-        grid_mode=grid_mode,
-        grid_spacing_m=grid_spacing_m,
-        gpx_routes=gpx_routes,
-        gpx_color=gpx_color,
-        gpx_width=gpx_width,
-        gpx_opacity=gpx_opacity,
-        gpx_look=gpx_look,
-        gpx_waypoints=gpx_waypoints,
-        magnetic_north=magnetic_north,
-        magnetic_spacing_m=magnetic_spacing_m,
-    )
-    c.showPage()
-    c.save()
-    if img is not None:
-        img.close()
-
-    return PrintResult(
-        path=out_pdf_path,
-        actual_scale=scale_value,
-        extent=extent,
-        width_px=img.size[0] if img is not None else 0,
-        height_px=img.size[1] if img is not None else 0,
-    )
+    doc_title = kwargs.get("title") or f"FastMap {nominal_title}"
+    return generate_multi_pdf([(extent, kwargs)], out_pdf_path, doc_title=doc_title)[0]
 
 
 def generate_multi_pdf(
@@ -522,7 +499,7 @@ def generate_multi_pdf(
         layer = kwargs.get("layer", "maastokartta")
         if layer not in MML_LAYERS:
             raise ValueError(f"Unknown layer '{layer}'")
-        _parse_hex_color(kwargs.get("gpx_color", "#ff00ff"))
+        _parse_hex_color(PageOptions.from_kwargs(kwargs).gpx_color)
 
     attribution_text = attribution()  # one date for every page of the document
     today = datetime.now(_LOCAL_TZ).date()
@@ -533,12 +510,7 @@ def generate_multi_pdf(
         dpi = kwargs.get("dpi")
         zoom_level = kwargs.get("zoom_level")
         margin_mm = kwargs.get("margin_mm", 7.0)
-        grid_mode = kwargs.get("grid_mode", "off")
-        grid_spacing_m = kwargs.get("grid_spacing_m", 1000)
-        gpx_routes = kwargs.get("gpx_routes", [])
-        gpx_color = kwargs.get("gpx_color", "#ff00ff")
-        gpx_width = kwargs.get("gpx_width", 5)
-        gpx_opacity = kwargs.get("gpx_opacity", 0.6)
+        options = PageOptions.from_kwargs(kwargs)
 
         page_w_mm, _ = oriented_page_mm(paper_size, orientation)
         if layer == VECTOR_LAYER:
@@ -566,16 +538,7 @@ def generate_multi_pdf(
             margin_mm=margin_mm,
             title=kwargs.get("title"),
             attribution_text=attribution_text,
-            grid_mode=grid_mode,
-            grid_spacing_m=grid_spacing_m,
-            gpx_routes=gpx_routes,
-            gpx_color=gpx_color,
-            gpx_width=gpx_width,
-            gpx_opacity=gpx_opacity,
-            gpx_look=kwargs.get("gpx_look", "line"),
-            gpx_waypoints=kwargs.get("gpx_waypoints", []),
-            magnetic_north=kwargs.get("magnetic_north", False),
-            magnetic_spacing_m=kwargs.get("magnetic_spacing_m", 1000),
+            options=options,
             when=today,
         )
         results.append(
