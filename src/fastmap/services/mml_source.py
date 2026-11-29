@@ -1,13 +1,8 @@
 """Fetching MML (National Land Survey of Finland) raster map images.
 
-Both paths are in EPSG:3067 (ETRS-TM35FIN) so printed scale is true:
-
-* ``fetch_wmts_mosaic`` - stitches WMTS ETRS-TM35FIN tiles and crops to
-  the bbox. Primary path: the free open-data service ("Karttakuva avoin")
-  offers WMTS only, at matrix levels 0-13.
-* ``fetch_wms_image``  - WMS GetMap returns exactly the requested bbox at
-  the exact pixel size in a single request. Only used when ``MML_WMS_URL``
-  is configured (contract licence customers); otherwise skipped silently.
+``fetch_wmts_mosaic`` stitches WMTS ETRS-TM35FIN tiles (EPSG:3067, so the
+printed scale is true) and crops them to the bbox. The free open-data
+service ("Karttakuva avoin") offers WMTS only, at matrix levels 0-13.
 """
 
 from __future__ import annotations
@@ -28,9 +23,7 @@ from urllib3.util.retry import Retry
 from fastmap.core.config import (
     MAX_RENDER_PIXELS,
     MML_API_KEY,
-    MML_WMS_URL,
     MML_WMTS_URL,
-    RENDER_WORKERS,
     TILE_FETCH_WORKERS,
     USER_AGENT,
 )
@@ -45,7 +38,7 @@ WMTS_ORIGIN = (-548576.0, 8388608.0)  # top-left corner of level-0 mosaic
 VECTOR_LAYER = "maastokartta_vektori"
 MML_LAYERS = ("maastokartta", "taustakartta", "selkokartta", "ortokuva", VECTOR_LAYER)
 
-# Retries for every MML request (tiles and WMS), done by urllib3 on the
+# Retries for every MML request (raster and vector tiles), done by urllib3 on the
 # shared session: up to 2 retries for connection errors and for 429/5xx
 # (no wait before the 1st retry, 1 s before the 2nd; a 429's Retry-After is
 # honoured, capped). Dropped connections (reset, RemoteDisconnected) count
@@ -53,7 +46,6 @@ MML_LAYERS = ("maastokartta", "taustakartta", "selkokartta", "ortokuva", VECTOR_
 # out after 5 s, so an unresponsive MML fails a tile in ~30 s instead of
 # ~90 s and doesn't keep the render workers busy.
 TILE_TIMEOUT = (5, 30)  # (connect, read) seconds
-WMS_TIMEOUT = (5, 60)
 MAX_RETRY_AFTER_S = 10.0
 
 
@@ -136,11 +128,11 @@ _session = requests.Session()
 _session.headers.update(_HEADERS)
 _session.cookies.set_policy(http.cookiejar.DefaultCookiePolicy(allowed_domains=[]))
 # Enough pooled connections for every request that can be in flight at
-# once: the tile pool, one WMS request per render worker, and the preview
-# proxy's tiles (a browser loads a map view a few dozen tiles at a time).
-# Fewer, and urllib3 discards and reopens (TLS) connections.
+# once: the tile pool and the preview proxy's tiles (a browser loads a map
+# view a few dozen tiles at a time). Fewer, and urllib3 discards and reopens
+# (TLS) connections.
 _PREVIEW_CONNECTIONS = 16
-_POOL_MAXSIZE = TILE_FETCH_WORKERS + RENDER_WORKERS + _PREVIEW_CONNECTIONS
+_POOL_MAXSIZE = TILE_FETCH_WORKERS + _PREVIEW_CONNECTIONS
 _session.mount("https://", HTTPAdapter(max_retries=_RETRY, pool_maxsize=_POOL_MAXSIZE))
 _session.mount("http://", HTTPAdapter(max_retries=_RETRY, pool_maxsize=_POOL_MAXSIZE))
 
@@ -170,62 +162,6 @@ def _on_white(img: Image.Image) -> Image.Image:
     bg.paste(img, mask=img.split()[3])
     img.close()
     return bg
-
-
-# ---------------------------------------------------------------------------
-# WMS
-# ---------------------------------------------------------------------------
-
-
-def build_wms_url(
-    extent: Extent,
-    width_px: int,
-    height_px: int,
-    layer: str,
-) -> str:
-    """Build a WMS 1.1.1 GetMap URL (1.1.1 keeps bbox axis order x,y)."""
-    if not MML_WMS_URL:
-        raise MMLError(
-            "No WMS endpoint configured. The free MML open-data service is "
-            "WMTS-only; set MML_WMS_URL to use a contract licence."
-        )
-    key = _require_api_key()
-    params = {
-        "service": "WMS",
-        "version": "1.1.1",
-        "request": "GetMap",
-        "layers": layer,
-        "styles": "",
-        "srs": "EPSG:3067",
-        "bbox": ",".join(str(v) for v in extent.as_tuple()),
-        "width": width_px,
-        "height": height_px,
-        "format": "image/png",
-        "api-key": key,
-    }
-    return MML_WMS_URL + "?" + "&".join(f"{k}={v}" for k, v in params.items())
-
-
-def fetch_wms_image(
-    extent: Extent,
-    width_px: int,
-    height_px: int,
-    layer: str = "maastokartta",
-) -> Image.Image:
-    url = build_wms_url(extent, width_px, height_px, layer)
-    try:
-        resp = _session.get(url, timeout=WMS_TIMEOUT)  # retried by the adapter
-    except requests.RequestException as exc:
-        # never echo the URL: it carries the API key
-        raise MMLError(f"WMS GetMap failed ({type(exc).__name__})") from None
-    if resp.status_code != 200:
-        raise MMLError(f"WMS GetMap failed ({resp.status_code}): {resp.text[:200]}")
-    try:
-        img = _on_white(Image.open(io.BytesIO(resp.content)))
-        resp.close()
-        return img
-    except Exception as exc:  # noqa: BLE001
-        raise MMLError(f"WMS returned a non-image payload: {exc}") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -366,16 +302,3 @@ def to_palette(img: Image.Image) -> Image.Image:
 def _close_abandoned_tile(future) -> None:
     if not future.cancelled() and future.exception() is None:
         future.result()[2].close()  # closing a tile already pasted is harmless
-
-
-def render_extent_image(
-    extent: Extent,
-    width_px: int,
-    height_px: int,
-    layer: str = "maastokartta",
-) -> Image.Image:
-    """Render via WMS when configured, otherwise via WMTS stitching."""
-    try:
-        return fetch_wms_image(extent, width_px, height_px, layer)
-    except MMLError:
-        return fetch_wmts_mosaic(extent, width_px, height_px, layer)

@@ -27,6 +27,11 @@ export function pollDelay(attempt) {
     return Math.min(1000 * (attempt + 1), 3000);
 }
 
+// A status check can fail on its own (a phone changing networks, a proxy
+// hiccup) while the job runs on: only this many failures in a row end the
+// wait. A 404 ends it at once: the server no longer knows the job.
+const STATUS_TRIES = 3;
+
 // Best error text from a failed response: FastAPI's `detail`, else the status
 export async function errorDetail(resp) {
     try {
@@ -56,12 +61,20 @@ export async function runJob(url, body, { fetch = defaultFetch, sleep = defaultS
     const { job_id } = await resp.json();
 
     let result;
-    for (let attempt = 0; ; attempt++) {
+    for (let attempt = 0, failures = 0; ; attempt++) {
         await sleep(pollDelay(attempt));
-        const sr = await fetch(`/map-status/${job_id}`);
+        let sr;
+        try {
+            sr = await fetch(`/map-status/${job_id}`);
+        } catch (err) {
+            if (++failures < STATUS_TRIES) continue;
+            throw err;
+        }
         if (!sr.ok) {
+            if (sr.status !== 404 && ++failures < STATUS_TRIES) continue;
             throw new JobError(`Checking the status failed (HTTP ${sr.status})`, 'job.statusFailed', { status: sr.status });
         }
+        failures = 0;
         result = await sr.json();
         if (result.status === 'done') break;
         if (result.status === 'error') {

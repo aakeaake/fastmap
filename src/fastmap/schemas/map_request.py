@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from fastmap.services.print_layout import (
     TM35FIN_BOUNDS,
@@ -24,8 +24,15 @@ RouteLook = Literal["line", "course"]
 COURSE_MAX_POINTS = 100
 
 
+# JSON bodies may hold NaN and Infinity (Python's reader accepts them); no
+# coordinate or setting can use either
+_FINITE = ConfigDict(allow_inf_nan=False)
+
+
 class BBox(BaseModel):
     """Bounding box in EPSG:3067 (ETRS-TM35FIN) metres."""
+
+    model_config = _FINITE
 
     minx: float
     miny: float
@@ -35,6 +42,8 @@ class BBox(BaseModel):
 
 class Waypoint(BaseModel):
     """A named GPX waypoint in EPSG:3067 metres."""
+
+    model_config = _FINITE
 
     x: float
     y: float
@@ -50,6 +59,8 @@ class MapRequest(BaseModel):
     scale the width is kept and only the aspect is enforced. The true
     printed scale is always derived from the final extent.
     """
+
+    model_config = _FINITE
 
     # Option A: explicit extent (preferred - UI sends this)
     bbox: BBox | None = None

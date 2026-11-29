@@ -13,7 +13,7 @@ def _fake_render(extent, width_px, height_px, layer="maastokartta"):
 
 
 def test_generate_pdf_a4_exact_geometry(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     ext = Extent(428100, 6665230, 431900, 6670770)  # 3800 x 5540 m
     out = tmp_path / "a4.pdf"
 
@@ -38,7 +38,7 @@ def test_generate_pdf_a4_exact_geometry(tmp_path, monkeypatch):
 
 
 def test_generate_pdf_landscape_actual_scale(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     from fastmap.services.print_layout import extent_for_center
 
     ext = extent_for_center(735000, 7560000, 50000, "A3", "landscape", 7)
@@ -56,7 +56,7 @@ def test_generate_pdf_landscape_actual_scale(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("mode", ["off", "vertical", "vertical_coords", "full", "full_coords"])
 def test_generate_pdf_grid_modes(tmp_path, monkeypatch, mode):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     ext = Extent(428100, 6665230, 431900, 6670770)
     out = tmp_path / f"grid_{mode}.pdf"
 
@@ -74,7 +74,7 @@ def test_generate_pdf_grid_modes(tmp_path, monkeypatch, mode):
 
 
 def test_generate_pdf_with_title(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     ext = Extent(428100, 6665230, 431900, 6670770)
     out = tmp_path / "titled.pdf"
 
@@ -91,7 +91,7 @@ def test_generate_pdf_with_title(tmp_path, monkeypatch):
 
 
 def test_generate_multi_pdf_mixed_sizes(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     ext_a4 = Extent(428100, 6665230, 431900, 6670770)
     ext_a3 = Extent(735000, 7560000, 745000, 7575000)
     out = tmp_path / "multi.pdf"
@@ -123,7 +123,7 @@ def test_generate_multi_pdf_mixed_sizes(tmp_path, monkeypatch):
 
 
 def test_generate_pdf_to_temp(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     ext = Extent(428100, 6665230, 431900, 6670770)
 
     result = pdf_generator.generate_pdf_to_temp(
@@ -141,7 +141,7 @@ def test_generate_pdf_to_temp(tmp_path, monkeypatch):
 
 
 def test_generate_pdf_with_gpx_route(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     ext = Extent(428100, 6665230, 431900, 6670770)
     out = tmp_path / "gpx.pdf"
 
@@ -211,7 +211,7 @@ def _page_content(data: bytes) -> bytes:
 
 
 def _grid_pdf(tmp_path, monkeypatch, spacing, margin=10):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     out = tmp_path / f"grid_{spacing}.pdf"
     pdf_generator.generate_pdf(
         Extent(428100, 6665230, 431900, 6670770),
@@ -248,7 +248,7 @@ def test_attribution_uses_render_date(tmp_path, monkeypatch):
         def now(cls, tz=None):
             return real_datetime(2031, 3, 15)
 
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     monkeypatch.setattr(pdf_generator, "datetime", FakeDatetime)
     out = tmp_path / "attr.pdf"
     pdf_generator.generate_pdf(
@@ -285,7 +285,7 @@ def test_multi_page_pdf_has_one_attribution_date(tmp_path, monkeypatch):
         def now(cls, tz=None):
             return real_datetime(2031, next(months), 1)
 
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     monkeypatch.setattr(pdf_generator, "datetime", FakeDatetime)
     page = {"paper_size": "A4", "orientation": "portrait"}
     ext = Extent(428100, 6665230, 431900, 6670770)
@@ -301,7 +301,7 @@ def test_generate_pdf_rejects_bad_color(tmp_path, monkeypatch, color):
     def no_render(*args, **kwargs):
         raise AssertionError("tiles fetched before the colour was checked")
 
-    monkeypatch.setattr(pdf_generator, "render_extent_image", no_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", no_render)
     with pytest.raises(ValueError, match="colour"):
         pdf_generator.generate_pdf(
             Extent(428100, 6665230, 431900, 6670770),
@@ -326,7 +326,7 @@ def test_label_every(step_pt, needed_pt, expected):
 
 def test_dense_half_km_grid_labels_only_whole_km(tmp_path, monkeypatch):
     """At 1:200 000, 500 m lines are 2.5 mm apart: label every km, not every line."""
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     from fastmap.services.print_layout import extent_for_center
 
     out = tmp_path / "dense.pdf"
@@ -355,7 +355,7 @@ def test_multi_pdf_checks_every_page_before_fetching_tiles(tmp_path, monkeypatch
     def no_render(*args, **kwargs):
         raise AssertionError("tiles fetched before all pages were checked")
 
-    monkeypatch.setattr(pdf_generator, "render_extent_image", no_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", no_render)
     ext = Extent(428100, 6665230, 431900, 6670770)
     good = {"paper_size": "A4", "orientation": "portrait"}
     with pytest.raises(ValueError, match="colour"):
@@ -371,7 +371,7 @@ def test_multi_pdf_checks_every_page_before_fetching_tiles(tmp_path, monkeypatch
 def test_pdf_streams_skip_ascii85(tmp_path, monkeypatch):
     """ReportLab's ASCII85 runs in pure Python without its optional C
     extension and adds ~25 % to the file; binary Flate streams are standard."""
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     out = tmp_path / "plain.pdf"
     pdf_generator.generate_pdf(
         Extent(428100, 6665230, 431900, 6670770),
@@ -438,7 +438,7 @@ def _image_box(content: bytes) -> tuple[float, float, float, float]:
 
 
 def _footer_pdf(tmp_path, monkeypatch, *, title="Test Map", margin=10.0, **kw):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     out = tmp_path / "footer.pdf"
     result = pdf_generator.generate_pdf(
         Extent(428100, 6665230, 431900, 6670770),
@@ -498,7 +498,7 @@ def test_long_title_is_shortened_not_overlapping(tmp_path, monkeypatch):
 
 
 def test_every_batch_page_has_a_footer(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     out = tmp_path / "multi.pdf"
     page = {"paper_size": "A4", "orientation": "portrait"}
     a3 = {"paper_size": "A3", "orientation": "landscape"}
@@ -614,7 +614,7 @@ def test_vector_with_grid_and_gpx(tmp_path, offline_tiles):
 def test_vector_clip_rect_equals_raster_image_rect(tmp_path, monkeypatch, offline_tiles):
     extent = _vector_extent(offline_tiles, 25000)
     kw = dict(paper_size="A4", orientation="portrait", margin_mm=7.0)
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     r = tmp_path / "r.pdf"
     pdf_generator.generate_pdf(extent, out_pdf_path=str(r), **kw)
     v = tmp_path / "v.pdf"
@@ -640,7 +640,7 @@ def test_vector_rejects_unsupported_scale(tmp_path, offline_tiles):
 
 
 def test_multi_pdf_mixed_raster_vector(tmp_path, monkeypatch, offline_tiles):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     out = tmp_path / "m.pdf"
     results = pdf_generator.generate_multi_pdf(
         [
@@ -694,7 +694,7 @@ def _magenta_pixels(path, tmp_path):
 
 
 def test_generate_pdf_course_look(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     texts = []
     orig = pdf_generator.canvas.Canvas.drawCentredString
 
@@ -721,7 +721,7 @@ def test_generate_pdf_course_look(tmp_path, monkeypatch):
 
 
 def test_generate_pdf_waypoints_named(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     out = tmp_path / "wpt.pdf"
     pdf_generator.generate_pdf(
         _COURSE_EXT,
@@ -735,7 +735,7 @@ def test_generate_pdf_waypoints_named(tmp_path, monkeypatch):
 
 
 def test_waypoints_without_route_lines(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     out = tmp_path / "wpt-only.pdf"
     pdf_generator.generate_pdf(
         _COURSE_EXT,
@@ -749,7 +749,7 @@ def test_waypoints_without_route_lines(tmp_path, monkeypatch):
 
 
 def test_waypoints_off_the_page_are_left_out(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     out = tmp_path / "wpt-far.pdf"
     ext = _COURSE_EXT
     pdf_generator.generate_pdf(
@@ -770,7 +770,7 @@ def test_waypoints_off_the_page_are_left_out(tmp_path, monkeypatch):
 
 
 def test_multi_pdf_passes_course_kwargs(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     out = tmp_path / "multi.pdf"
     kwargs = {
         "paper_size": "A4",
@@ -819,7 +819,7 @@ def _expected_kok(extent):
 
 
 def test_footer_has_kok(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _white)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _white)
     out = tmp_path / "kok.pdf"
     pdf_generator.generate_pdf(
         _MN_EXT, paper_size="A4", orientation="portrait", out_pdf_path=str(out)
@@ -830,7 +830,7 @@ def test_footer_has_kok(tmp_path, monkeypatch):
 
 
 def test_footer_long_title_keeps_scale_and_kok(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _white)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _white)
     out = tmp_path / "long.pdf"
     pdf_generator.generate_pdf(
         _MN_EXT,
@@ -850,7 +850,7 @@ def _grey_xs(img, row):
 
 
 def test_magnetic_lines_are_slanted(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _white)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _white)
     out = tmp_path / "mag.pdf"
     pdf_generator.generate_pdf(
         _MN_EXT,
@@ -868,7 +868,7 @@ def test_magnetic_lines_are_slanted(tmp_path, monkeypatch):
 
 
 def test_magnetic_spacing_larger_than_sheet(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _white)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _white)
     small = Extent(429000, 6666000, 429500, 6666700)
     pdf_generator.generate_pdf(
         small,
@@ -892,7 +892,7 @@ def _blue_pixels(img):
 
 
 def test_grid_turns_blue_only_with_magnetic(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _white)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _white)
     both = tmp_path / "both.pdf"
     grid = tmp_path / "grid.pdf"
     common = {"paper_size": "A4", "orientation": "portrait", "grid_mode": "full_coords"}
@@ -903,7 +903,7 @@ def test_grid_turns_blue_only_with_magnetic(tmp_path, monkeypatch):
 
 
 def test_multi_pdf_magnetic_and_kok(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _white)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _white)
     out = tmp_path / "multi.pdf"
     kwargs = {"paper_size": "A4", "orientation": "portrait", "magnetic_north": True}
     pdf_generator.generate_multi_pdf([(_MN_EXT, kwargs)], str(out))
@@ -964,7 +964,7 @@ def test_grid_beside_magnetic_lines_is_light_blue(monkeypatch):
 
 
 def test_outside_finland_no_kok_and_no_magnetic_lines(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _white)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _white)
     drawn = []
     monkeypatch.setattr(pdf_generator, "_draw_magnetic_lines", lambda *a, **k: drawn.append(1))
     out = tmp_path / "away.pdf"
@@ -996,7 +996,7 @@ def test_generate_pdf_rejects_unknown_layer_before_rendering(tmp_path, monkeypat
     def boom(*a, **k):
         raise AssertionError("rendered")
 
-    monkeypatch.setattr(pdf_generator, "render_extent_image", boom)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", boom)
     ext = Extent(429000, 6666000, 431000, 6669000)
     with pytest.raises(ValueError, match="Unknown layer"):
         pdf_generator.generate_pdf(
@@ -1026,7 +1026,7 @@ def _pdf_title(path):
 
 
 def test_generate_pdf_title_unchanged(tmp_path, monkeypatch):
-    monkeypatch.setattr(pdf_generator, "render_extent_image", _fake_render)
+    monkeypatch.setattr(pdf_generator, "fetch_wmts_mosaic", _fake_render)
     ext = Extent(429000, 6666000, 431000, 6669000)
     plain = tmp_path / "plain.pdf"
     named = tmp_path / "named.pdf"

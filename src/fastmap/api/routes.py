@@ -216,8 +216,14 @@ def generate_map(req: MapRequest):
     return _file_response(_run_now(lambda: _render_single(extent, req)))
 
 
+# The endpoints below that only touch the job table are ``async def``: plain
+# ``def`` endpoints share one thread pool with the tile proxy, whose requests
+# can each wait ~30 s on a slow MML, and must not hold up status polls or the
+# health check.
+
+
 @router.post("/generate-map-async")
-def generate_map_async(req: MapRequest):
+async def generate_map_async(req: MapRequest):
     """Start PDF generation in background, return job ID for polling."""
     _require_key()
     [(extent, _)] = _resolve_or_422([req])
@@ -233,7 +239,7 @@ def generate_maps_batch(batch: BatchMapRequest):
 
 
 @router.post("/generate-maps-batch-async")
-def generate_maps_batch_async(batch: BatchMapRequest):
+async def generate_maps_batch_async(batch: BatchMapRequest):
     """Start batch generation in background, return job ID for polling."""
     _require_key()
     pairs = _resolve_or_422(batch.maps)
@@ -241,7 +247,7 @@ def generate_maps_batch_async(batch: BatchMapRequest):
 
 
 @router.get("/map-status/{job_id}")
-def map_status(job_id: str):
+async def map_status(job_id: str):
     """Poll this to check job progress. Returns status + download_url when done."""
     jobs.sweep()
     job = jobs.get(job_id)
@@ -262,7 +268,7 @@ def map_status(job_id: str):
 
 
 @router.get("/map-download/{job_id}")
-def map_download(job_id: str):
+async def map_download(job_id: str):
     """Download the completed file. Cleans up the temp file after serving."""
     # One atomic step: a second download or a sweep can't delete the file
     # while this response is still streaming it.
@@ -275,12 +281,12 @@ def map_download(job_id: str):
 
 
 @router.get("/health")
-def health():
+async def health():
     return {"status": "ok"}
 
 
 @router.get("/api/attribution")
-def get_attribution():
+async def get_attribution():
     """The MML licence line printed on PDFs, so the frontend shows the same text."""
     return {"text": attribution()}
 

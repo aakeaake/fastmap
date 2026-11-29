@@ -15,6 +15,7 @@ change another component's output.
 from __future__ import annotations
 
 import math
+import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
@@ -33,8 +34,8 @@ from reportlab.pdfgen import canvas
 from fastmap.services.mml_source import (
     MML_LAYERS,
     VECTOR_LAYER,
+    fetch_wmts_mosaic,
     pick_wmts_level,
-    render_extent_image,
 )
 from fastmap.services.north import format_correction, total_correction
 from fastmap.services.pdf_image import draw_palette_image
@@ -300,7 +301,7 @@ def _render_raster(extent, page_w_mm, margin_mm, dpi, zoom_level, layer):
     if zoom_level is None:
         zoom_level = pick_wmts_level(extent.width_m / px_w_est)
     res = 8192.0 / 2**zoom_level
-    return render_extent_image(
+    return fetch_wmts_mosaic(
         extent, round(extent.width_m / res), round(extent.height_m / res), layer=layer
     )
 
@@ -564,13 +565,17 @@ def generate_multi_pdf(
 
 
 def generate_pdf_to_temp(extent, **kwargs) -> PrintResult:
-    """Convenience wrapper writing into a unique temporary file."""
+    """Convenience wrapper writing into a unique temporary file, which is
+    removed again when the render fails."""
     import tempfile
 
     tmp = tempfile.NamedTemporaryFile(prefix="fastmap_", suffix=".pdf", delete=False)
     tmp.close()
-    kwargs["out_pdf_path"] = tmp.name
-    return generate_pdf(extent, **kwargs)
+    try:
+        return generate_pdf(extent, out_pdf_path=tmp.name, **kwargs)
+    except BaseException:
+        os.remove(tmp.name)
+        raise
 
 
 __all__ = [

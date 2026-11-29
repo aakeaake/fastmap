@@ -15,10 +15,6 @@ logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 
 MML_API_KEY = os.environ.get("MML_API_KEY", "")
 
-# The free open-data service ("Karttakuva avoin") is WMTS-only; WMS GetMap
-# exists only for contract licence customers. Leave empty to use WMTS
-# stitching, or point at your own licensed endpoint to enable the WMS path.
-MML_WMS_URL = os.environ.get("MML_WMS_URL", "")
 # Tile path template: {z} / {y}=TileRow / {x}=TileCol  (REST order per MML).
 MML_WMTS_URL = os.environ.get(
     "MML_WMTS_URL",
@@ -36,7 +32,7 @@ MML_VECTOR_URL = os.environ.get(
 USER_AGENT = "fastmap/0.1 (print-ready maps of Finland)"
 
 DEFAULT_ZOOM = 11
-MAX_RENDER_PIXELS = 60_000_000  # safety cap for WMS image size
+MAX_RENDER_PIXELS = 60_000_000  # safety cap for one raster map image
 
 # Rendering limits (see fastmap.services.jobs). One A4 render holds tens of
 # MB of raster, so keep RENDER_WORKERS small on small instances.
