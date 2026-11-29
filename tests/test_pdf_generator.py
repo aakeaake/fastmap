@@ -982,12 +982,28 @@ def test_outside_finland_no_kok_and_no_magnetic_lines(tmp_path, monkeypatch):
 
 def test_generate_pdf_rejects_unknown_option(tmp_path):
     ext = Extent(429000, 6666000, 431000, 6669000)
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="magnetic_nort"):
         pdf_generator.generate_pdf(
             ext,
             paper_size="A4",
             orientation="portrait",
             magnetic_nort=True,
+            out_pdf_path=str(tmp_path / "x.pdf"),
+        )
+
+
+def test_generate_pdf_rejects_unknown_layer_before_rendering(tmp_path, monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("rendered")
+
+    monkeypatch.setattr(pdf_generator, "render_extent_image", boom)
+    ext = Extent(429000, 6666000, 431000, 6669000)
+    with pytest.raises(ValueError, match="Unknown layer"):
+        pdf_generator.generate_pdf(
+            ext,
+            paper_size="Z9",
+            orientation="portrait",
+            layer="nope",
             out_pdf_path=str(tmp_path / "x.pdf"),
         )
 

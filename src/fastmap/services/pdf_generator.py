@@ -455,6 +455,14 @@ def _draw_page(
     return scale_value
 
 
+def _check_page(kwargs: Mapping) -> None:
+    """Reject a bad layer or GPX colour before any rendering starts."""
+    layer = kwargs.get("layer", "maastokartta")
+    if layer not in MML_LAYERS:
+        raise ValueError(f"Unknown layer '{layer}'")
+    _parse_hex_color(PageOptions.from_kwargs(kwargs).gpx_color)
+
+
 def generate_pdf(extent: Extent, *, out_pdf_path: str = "map.pdf", **kwargs) -> PrintResult:
     """Render ``extent`` and write a scaled PDF page.
 
@@ -469,13 +477,12 @@ def generate_pdf(extent: Extent, *, out_pdf_path: str = "map.pdf", **kwargs) -> 
     missing = {"paper_size", "orientation"} - kwargs.keys()
     if missing:
         raise TypeError(f"generate_pdf() missing keyword(s): {', '.join(sorted(missing))}")
+    _check_page(kwargs)
+    paper_size = kwargs["paper_size"]
+    orientation = kwargs["orientation"]
+    margin_mm = kwargs.get("margin_mm", 7.0)
     nominal_title = format_scale_label(
-        actual_scale(
-            extent,
-            content_area_mm(
-                kwargs["paper_size"], kwargs["orientation"], kwargs.get("margin_mm", 7.0)
-            )[0],
-        )
+        actual_scale(extent, content_area_mm(paper_size, orientation, margin_mm)[0])
     )
     doc_title = kwargs.get("title") or f"FastMap {nominal_title}"
     return generate_multi_pdf([(extent, kwargs)], out_pdf_path, doc_title=doc_title)[0]
@@ -496,10 +503,7 @@ def generate_multi_pdf(
     items = list(items)
     # Check every page before any slow tile download starts
     for _, kwargs in items:
-        layer = kwargs.get("layer", "maastokartta")
-        if layer not in MML_LAYERS:
-            raise ValueError(f"Unknown layer '{layer}'")
-        _parse_hex_color(PageOptions.from_kwargs(kwargs).gpx_color)
+        _check_page(kwargs)
 
     attribution_text = attribution()  # one date for every page of the document
     today = datetime.now(_LOCAL_TZ).date()
