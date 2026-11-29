@@ -2,7 +2,7 @@
 
 All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 
-## Unreleased
+## 0.3.0 — 2026-11-29
 
 ### Added
 - Every printed map gives the total correction from grid north to magnetic
