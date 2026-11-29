@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { CONTROL_SUFFIX } from '../../frontend/js/print-settings.js';
 import { LANGS, STRINGS } from '../../frontend/js/strings.js';
 
 const html = readFileSync(new URL('../../frontend/index.html', import.meta.url), 'utf8');
@@ -43,7 +44,7 @@ test('margin lives in Advanced, map type next to scale', () => {
     const adv = html.slice(html.indexOf('id="advanced"'));
     assert.ok(adv.indexOf('id="margin"') > 0 && adv.indexOf('id="margin"') < adv.indexOf('</details>'));
     const maps = html.slice(html.indexOf('id="modeMaps"'), html.indexOf('id="modeRoute"'));
-    assert.ok(maps.includes('id="mapType"') && !maps.includes('id="margin"'));
+    assert.ok(maps.includes('id="mapsMapType"') && !maps.includes('id="margin"'));
 });
 
 test('hidden always hides, even on elements whose class sets display', () => {
@@ -125,11 +126,19 @@ test('the info dialog closes through a dialog form and keeps its sections closed
 });
 
 test('every grid block has magnetic north lines with their own spacing', () => {
-    for (const p of ['', 'cover', 'atlas']) {
-        const box = p ? `${p}Magnetic` : 'magnetic';
-        const spacing = p ? `${p}MagneticSpacing` : 'magneticSpacing';
+    for (const p of ['maps', 'cover', 'atlas']) {
+        const box = `${p}Magnetic`;
+        const spacing = `${p}MagneticSpacing`;
         assert.match(html, new RegExp(`<input id="${box}" type="checkbox"`), box);
-        assert.match(html, new RegExp(`<select id="${spacing}"[^>]*>\\s*<option value="250">`), spacing);
+        assert.match(html, new RegExp(`<select id="${spacing}"[^>]*>\\s*</select>`), spacing);
+    }
+});
+
+test('scale and spacing selects are empty: main.js builds their options', () => {
+    for (const p of ['maps', 'cover', 'atlas']) {
+        for (const sfx of ['Scale', 'GridSpacing', 'MagneticSpacing']) {
+            assert.match(html, new RegExp(`<select id="${p}${sfx}"[^>]*>\\s*</select>`), `${p}${sfx}`);
+        }
     }
 });
 
@@ -137,4 +146,11 @@ test('the info popup credits FMI for the declination data and explains KOK', () 
     assert.match(html, /data-i18n="info\.credits"/);
     assert.match(html, /data-i18n="info\.print\.magnetic"/);
     for (const lang of ['en', 'fi']) assert.match(STRINGS[lang]['info.credits'], /Ilmatieteenlaitos.*CC BY 4\.0/);
+});
+
+test('every pane has a control for every print setting', () => {
+    for (const p of ['maps', 'cover', 'atlas']) {
+        const ids = [...Object.values(CONTROL_SUFFIX), 'MapTypeVector', 'MapTypeHint', ...(p === 'maps' ? [] : ['Overlap'])];
+        for (const suffix of ids) assert.match(html, new RegExp(`id="${p}${suffix}"`), `${p}${suffix}`);
+    }
 });

@@ -16,6 +16,8 @@ export const ORIENTATIONS = ['portrait', 'landscape'];
 // Ways to make sheets: by hand, along a route, a grid over an area
 export const MODES = ['maps', 'route', 'atlas'];
 export const VECTOR_LAYER = 'maastokartta_vektori';
+// The scales offered in every pane
+export const SCALES = [10000, 15000, 20000, 25000, 30000, 40000, 50000];
 // The vector map is drawn at exactly these scales only.
 export const VECTOR_SCALES = [25000, 50000];
 export const LAYERS = ['maastokartta', VECTOR_LAYER, 'taustakartta', 'selkokartta', 'ortokuva'];

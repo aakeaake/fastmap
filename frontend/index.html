@@ -51,15 +51,15 @@
 
         <div class="row">
             <div>
-                <label for="paperSize" data-i18n="field.paper">Paper</label>
-                <select id="paperSize">
+                <label for="mapsPaper" data-i18n="field.paper">Paper</label>
+                <select id="mapsPaper">
                     <option value="A4" selected>A4</option>
                     <option value="A3">A3</option>
                 </select>
             </div>
             <div>
-                <label for="orientation" data-i18n="field.orientation">Orientation</label>
-                <select id="orientation">
+                <label for="mapsOrientation" data-i18n="field.orientation">Orientation</label>
+                <select id="mapsOrientation">
                     <option value="portrait" selected data-i18n="orientation.portrait">Portrait</option>
                     <option value="landscape" data-i18n="orientation.landscape">Landscape</option>
                 </select>
@@ -68,32 +68,24 @@
 
         <div class="row">
             <div>
-                <label for="scale" data-i18n="field.scale">Scale</label>
+                <label for="mapsScale" data-i18n="field.scale">Scale</label>
                 <!-- option text is formatted for the language in main.js -->
-                <select id="scale">
-                    <option value="10000">1:10 000</option>
-                    <option value="15000">1:15 000</option>
-                    <option value="20000" selected>1:20 000</option>
-                    <option value="25000">1:25 000</option>
-                    <option value="30000">1:30 000</option>
-                    <option value="40000">1:40 000</option>
-                    <option value="50000">1:50 000</option>
-                </select>
+                <select id="mapsScale"></select>
             </div>
             <div>
-                <label for="mapType" data-i18n="field.mapType">Map</label>
-                <select id="mapType">
+                <label for="mapsMapType" data-i18n="field.mapType">Map</label>
+                <select id="mapsMapType">
                     <option value="raster" selected data-i18n="maptype.raster">Maastokartta</option>
-                    <option value="vector" id="mapTypeVector" data-i18n="maptype.vector">Maastokartta, vector (beta)</option>
+                    <option value="vector" id="mapsMapTypeVector" data-i18n="maptype.vector">Maastokartta, vector (beta)</option>
                 </select>
             </div>
         </div>
-        <p class="section-note" id="mapTypeHint" data-i18n="maptype.hint" hidden>Vector map: 1:25 000 and 1:50 000 only</p>
+        <p class="section-note" id="mapsMapTypeHint" data-i18n="maptype.hint" hidden>Vector map: 1:25 000 and 1:50 000 only</p>
 
         <div class="row">
             <div>
-                <label for="gridMode" data-i18n="field.grid">Grid</label>
-                <select id="gridMode">
+                <label for="mapsGrid" data-i18n="field.grid">Grid</label>
+                <select id="mapsGrid">
                     <option value="off" selected data-i18n="grid.off">None</option>
                     <option value="vertical" data-i18n="grid.vertical">Vertical lines</option>
                     <option value="vertical_coords" data-i18n="grid.verticalCoords">Vertical lines + coordinates</option>
@@ -102,27 +94,17 @@
                 </select>
             </div>
             <div>
-                <label for="gridSpacing" data-i18n="field.gridSpacing">Grid spacing</label>
-                <select id="gridSpacing" disabled>
-                    <option value="500">500 m</option>
-                    <option value="1000" selected>1 000 m</option>
-                    <option value="2000">2 000 m</option>
-                    <option value="5000">5 000 m</option>
-                </select>
+                <label for="mapsGridSpacing" data-i18n="field.gridSpacing">Grid spacing</label>
+                <select id="mapsGridSpacing" disabled></select>
             </div>
         </div>
         <div class="row magnetic-row">
             <div>
-                <label class="check"><input id="magnetic" type="checkbox"> <span data-i18n="field.magnetic">Magnetic north lines</span></label>
+                <label class="check"><input id="mapsMagnetic" type="checkbox"> <span data-i18n="field.magnetic">Magnetic north lines</span></label>
             </div>
             <div>
-                <label for="magneticSpacing" data-i18n="field.magneticSpacing">Line spacing</label>
-                <select id="magneticSpacing" disabled>
-                    <option value="250">250 m</option>
-                    <option value="500">500 m</option>
-                    <option value="1000" selected>1 000 m</option>
-                    <option value="2000">2 000 m</option>
-                </select>
+                <label for="mapsMagneticSpacing" data-i18n="field.magneticSpacing">Line spacing</label>
+                <select id="mapsMagneticSpacing" disabled></select>
             </div>
         </div>
 
@@ -180,15 +162,7 @@
             <div class="row">
                 <div>
                     <label for="coverScale" data-i18n="field.scale">Scale</label>
-                    <select id="coverScale">
-                        <option value="10000">1:10 000</option>
-                        <option value="15000">1:15 000</option>
-                        <option value="20000" selected>1:20 000</option>
-                        <option value="25000">1:25 000</option>
-                        <option value="30000">1:30 000</option>
-                        <option value="40000">1:40 000</option>
-                        <option value="50000">1:50 000</option>
-                    </select>
+                    <select id="coverScale"></select>
                 </div>
                 <div>
                     <label for="coverMapType" data-i18n="field.mapType">Map</label>
@@ -212,12 +186,7 @@
                 </div>
                 <div>
                     <label for="coverGridSpacing" data-i18n="field.gridSpacing">Grid spacing</label>
-                    <select id="coverGridSpacing" disabled>
-                    <option value="500">500 m</option>
-                    <option value="1000" selected>1 000 m</option>
-                    <option value="2000">2 000 m</option>
-                    <option value="5000">5 000 m</option>
-                    </select>
+                    <select id="coverGridSpacing" disabled></select>
                 </div>
             </div>
             <div class="row magnetic-row">
@@ -226,12 +195,7 @@
                 </div>
                 <div>
                     <label for="coverMagneticSpacing" data-i18n="field.magneticSpacing">Line spacing</label>
-                    <select id="coverMagneticSpacing" disabled>
-                        <option value="250">250 m</option>
-                        <option value="500">500 m</option>
-                        <option value="1000" selected>1 000 m</option>
-                        <option value="2000">2 000 m</option>
-                    </select>
+                    <select id="coverMagneticSpacing" disabled></select>
                 </div>
             </div>
             <label for="coverOverlap" data-i18n="cover.overlap">Overlap</label>
@@ -297,15 +261,7 @@
             <div class="row">
                 <div>
                     <label for="atlasScale" data-i18n="field.scale">Scale</label>
-                    <select id="atlasScale">
-                        <option value="10000">1:10 000</option>
-                        <option value="15000">1:15 000</option>
-                        <option value="20000" selected>1:20 000</option>
-                        <option value="25000">1:25 000</option>
-                        <option value="30000">1:30 000</option>
-                        <option value="40000">1:40 000</option>
-                        <option value="50000">1:50 000</option>
-                    </select>
+                    <select id="atlasScale"></select>
                 </div>
                 <div>
                     <label for="atlasMapType" data-i18n="field.mapType">Map</label>
@@ -329,12 +285,7 @@
                 </div>
                 <div>
                     <label for="atlasGridSpacing" data-i18n="field.gridSpacing">Grid spacing</label>
-                    <select id="atlasGridSpacing" disabled>
-                    <option value="500">500 m</option>
-                    <option value="1000" selected>1 000 m</option>
-                    <option value="2000">2 000 m</option>
-                    <option value="5000">5 000 m</option>
-                    </select>
+                    <select id="atlasGridSpacing" disabled></select>
                 </div>
             </div>
             <div class="row magnetic-row">
@@ -343,12 +294,7 @@
                 </div>
                 <div>
                     <label for="atlasMagneticSpacing" data-i18n="field.magneticSpacing">Line spacing</label>
-                    <select id="atlasMagneticSpacing" disabled>
-                        <option value="250">250 m</option>
-                        <option value="500">500 m</option>
-                        <option value="1000" selected>1 000 m</option>
-                        <option value="2000">2 000 m</option>
-                    </select>
+                    <select id="atlasMagneticSpacing" disabled></select>
                 </div>
             </div>
             <label for="atlasOverlap" data-i18n="cover.overlap">Overlap</label>
