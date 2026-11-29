@@ -18,7 +18,7 @@ STYLE_PATH = (
     / "fastmap"
     / "vector"
     / "styles"
-    / "topographic.json"
+    / "maastokartta.json"
 )
 
 

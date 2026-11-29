@@ -26,7 +26,7 @@ from .expressions import (
 )
 from .profiles import ScaleProfile
 
-DEFAULT_STYLE_PATH = Path(__file__).resolve().parent / "styles" / "topographic.json"
+DEFAULT_STYLE_PATH = Path(__file__).resolve().parent / "styles" / "maastokartta.json"
 
 
 def approx_latitude(northing: float) -> float:
