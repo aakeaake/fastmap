@@ -5,6 +5,8 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 ## Unreleased
 
 ### Added
+- The info popup says that FastMap collects anonymous usage statistics,
+  when they are on.
 - Usage statistics with Umami, off unless `UMAMI_WEBSITE_ID` is set: page
   loads, and each PDF download with its print settings, failures, GPX imports
   and drawn routes; no cookies, no route or title content. Opening

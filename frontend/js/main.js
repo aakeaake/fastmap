@@ -809,7 +809,7 @@ fetch('/api/attribution')
 // Usage statistics, only when the server is set up for them (stats.js)
 fetch('/api/config')
     .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then(d => loadUmami(d.umami))
+    .then(d => { if (loadUmami(d.umami)) el('infoStats').hidden = false; })
     .catch(() => {});
 
 // --- Route -----------------------------------------------------------------------
