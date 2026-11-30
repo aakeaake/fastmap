@@ -14,6 +14,12 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
   loads, and each PDF download with its print settings, failures, GPX imports
   and drawn routes; no cookies, no route or title content. Opening
   `/#toggle-stats` leaves a browser out of the statistics.
+- Route tab: a + at the end of the sheet list adds an extra map, for a
+  place off the route. It is named `Extra 1`, `Extra 2`, … or, when the
+  route has a name of its own, `<route name> +1`, … Updating the maps
+  keeps the extra maps of the same route, even edited, renamed to match it;
+  maps made for another drawn or imported route drop them. Extra maps count
+  toward the 25-map limit.
 
 ### Changed
 - The Docker image installs the dependency versions in `uv.lock`, the ones

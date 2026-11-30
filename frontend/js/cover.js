@@ -140,3 +140,10 @@ export function fitTitle(name, suffix) {
 
 // "<name> i/n"
 export const coverTitle = (name, i, n) => fitTitle(name, ` ${i}/${n}`);
+
+// An extra sheet of a route set: "Extra k" while the route has no name of
+// its own (blank, or one of `defaultNames`), else "<name> +k"
+export function extraTitle(name, k, defaultNames) {
+    const own = name.trim();
+    return !own || defaultNames.includes(own) ? `Extra ${k}` : fitTitle(own, ` +${k}`);
+}

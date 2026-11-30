@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coverParams, coverRoute, coverTitle, planCover } from '../../frontend/js/cover.js';
+import { coverParams, coverRoute, coverTitle, extraTitle, planCover } from '../../frontend/js/cover.js';
 
 const SIZES = { portrait: [3000, 4000], landscape: [4000, 3000] };
 const C = 250;
@@ -151,6 +151,17 @@ test('coverTitle numbers and cuts long names', () => {
     const long = coverTitle('x'.repeat(200), 3, 12);
     assert.equal(long.length, 120);
     assert.ok(long.endsWith('… 3/12'));
+});
+
+test('extraTitle: Extra k for a default name, name +k otherwise', () => {
+    const d = ['Route', 'Reitti'];
+    assert.equal(extraTitle('', 1, d), 'Extra 1');
+    assert.equal(extraTitle('  Reitti ', 2, d), 'Extra 2');
+    assert.equal(extraTitle('Route', 3, d), 'Extra 3');
+    assert.equal(extraTitle('Halti', 1, d), 'Halti +1');
+    const long = extraTitle('x'.repeat(200), 12, d);
+    assert.equal(long.length, 120);
+    assert.ok(long.endsWith('… +12'));
 });
 
 // Wherever the route leaves a sheet, another sheet must already have held

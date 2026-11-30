@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitColumns, indexLayout, moveInIndex, nudgeCenter, sheetLabel } from '../../frontend/js/sheet-index.js';
+import { fitColumns, indexLayout, moveInIndex, nextExtraNumber, nudgeCenter, sheetLabel } from '../../frontend/js/sheet-index.js';
 
 test('labels come from the title suffix', () => {
     assert.deepEqual(sheetLabel('Kilpisjärvi – Halti 3/25'), { n: 3 });
@@ -8,6 +8,18 @@ test('labels come from the title suffix', () => {
     assert.deepEqual(sheetLabel('Kartasto AA12'), { row: 26, col: 11, label: 'AA12' });
     assert.deepEqual(sheetLabel('Long name cut… 12/25'), { n: 12 });
     for (const t of ['', 'Map 1', 'Nuuksio', 'Atlas b3', undefined]) assert.equal(sheetLabel(t), null, String(t));
+});
+
+test('extra sheets: labels, numbering and place in the route strip', () => {
+    assert.deepEqual(sheetLabel('Extra 3'), { extra: 3, label: '+3' });
+    assert.deepEqual(sheetLabel('Halti +2'), { extra: 2, label: '+2' });
+    assert.deepEqual(sheetLabel('Extra 4/12'), { n: 4 });
+    assert.equal(sheetLabel('Extra'), null);
+    assert.equal(nextExtraNumber([]), 1);
+    assert.equal(nextExtraNumber(['R 1/2', 'Extra 1', 'Extra 3']), 4);
+    const s = [{ id: 1, title: 'R 2/2' }, { id: 2, title: 'Extra 2' }, { id: 3, title: 'R 1/2' }, { id: 4, title: 'Extra 1' }];
+    const L = indexLayout('route', s, { maxCols: 8 });
+    assert.deepEqual(L.cells.map(c => [c.id, c.label]), [[3, '1'], [1, '2'], [4, '+1'], [2, '+2']]);
 });
 
 test('route strip in walking order, gaps keep printed numbers', () => {
