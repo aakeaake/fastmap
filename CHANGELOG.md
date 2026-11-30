@@ -5,6 +5,10 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 ## Unreleased
 
 ### Added
+- Usage statistics with Umami, off unless `UMAMI_WEBSITE_ID` is set: page
+  loads, and each PDF download with its print settings, failures, GPX imports
+  and drawn routes; no cookies, no route or title content. Opening
+  `/#toggle-stats` leaves a browser out of the statistics.
 - Route tab: a + at the end of the sheet list adds an extra map, for a
   place off the route. It is named `Extra 1`, `Extra 2`, … or, when the
   route has a name of its own, `<route name> +1`, … Extra maps stay when

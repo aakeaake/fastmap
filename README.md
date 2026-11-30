@@ -129,6 +129,30 @@ process, shared by all renders; lower it if MML starts answering 429. Failed
 MML requests are retried up to 3 attempts (not read timeouts). See
 `.env.example`.
 
+### Usage statistics
+
+Off unless `UMAMI_WEBSITE_ID` is set (the website ID from
+[Umami](https://umami.is)); then the UI loads Umami's script
+(`UMAMI_SCRIPT_URL`, default Umami Cloud). Umami sets no cookies. It counts
+page loads itself (referrer, country, device, browser, language), and FastMap
+adds these events:
+
+* `pdf-download` — one per download, "Download all" included: `kind`
+  (single / all), `mode` (maps / route / atlas), `maps` (count), `format`,
+  `scale`, `paper`, `orientation`, `layer`, `grid`, `magnetic`, `route`,
+  `look`, `waypoints`, `title` (whether there is one), `seconds`, and
+  `region`, the map centre rounded to a 10 km grid. For "Download all" each
+  setting lists the distinct values of its maps.
+* `pdf-failed` — `kind`, `mode`, `reason` (busy / status / download / render /
+  network).
+* `gpx-import` (track or route, with waypoints or not) and `route-drawn`.
+
+Never sent: route coordinates, map titles, waypoint names, file names.
+
+To leave your own visits out, open `/#toggle-stats` once in each browser you
+use; a notice says whether that browser is counted. Opening it again counts it
+again.
+
 ## Usage
 
 * **Three modes** at the top of the settings pane: **Maps** (place sheets by

@@ -35,6 +35,7 @@ import {
 import { parseMargin } from './saved.js';
 import { formatNumber } from './format.js';
 import { createSheet } from './sheet.js';
+import { failureReason, loadUmami, pdfStats, toggleOptOut, track } from './stats.js';
 import {
     active, createEntry, entryCenter, entryExtent, getEntry, modeMaps, placeEntry, restoreFrom, serialize, setActiveId, state,
     syncLabel,
@@ -852,6 +853,12 @@ fetch('/api/attribution')
     })
     .catch(() => {});
 
+// Usage statistics, only when the server is set up for them (stats.js)
+fetch('/api/config')
+    .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then(d => loadUmami(d.umami))
+    .catch(() => {});
+
 // --- Route -----------------------------------------------------------------------
 // One route at a time, uploaded or drawn (route.js: { name, lines, track,
 // waypoints }), shown as one feature on gpxLayer and saved in the browser
@@ -983,7 +990,10 @@ const routeTools = createRouteTools(map, gpxLayer, {
     onChange: lines => { toolShape = lines; renderRouteBar(); },
     // A drawn route has no waypoints; an edited one keeps its name, waypoints
     // and whether it is a track
-    onDone: (mode, lines) => setRoute(mode === 'draw' ? { name: t('gpx.myRoute'), lines } : { ...route, lines }),
+    onDone: (mode, lines) => {
+        setRoute(mode === 'draw' ? { name: t('gpx.myRoute'), lines } : { ...route, lines });
+        if (mode === 'draw') track('route-drawn');
+    },
     onModeChange: toolModeChanged,
     sketchColor: () => routeStyle.color,
 });
@@ -1392,6 +1402,7 @@ gpxInput.addEventListener('change', () => {
             return;
         }
         notices.close('gpx');
+        track('gpx-import', { kind: read.track ? 'track' : 'route', waypoints: String(read.waypoints.length > 0) });
         routeTools.cancel();
         // Prefer the track/route name; waypoints (Points) also carry names
         const line = features.find(f => f.getGeometry()?.getType() !== 'Point' && f.get('name'));
@@ -1433,6 +1444,18 @@ const notices = createNotices(el('notices'), {
     politeRegion: el('livePolite'),
     alertRegion: el('liveAlert'),
 });
+
+// Opening /#toggle-stats switches usage statistics off (or back on) for this
+// browser, so the owner's own visits stay out of them
+function checkStatsToggle() {
+    if (location.hash !== '#toggle-stats') return;
+    history.replaceState(null, '', location.pathname + location.search);
+    let counted = null;
+    try { counted = toggleOptOut(localStorage); } catch { /* storage blocked */ }
+    if (counted !== null) notices.show('stats', 'success', () => t(counted ? 'stats.on' : 'stats.off'));
+}
+window.addEventListener('hashchange', checkStatsToggle);
+checkStatsToggle();
 
 // One progress card for all running jobs, ticking every second. The ticks
 // are not announced: the live regions only hear start, done and error.
@@ -1492,15 +1515,19 @@ function saveBlob(blob, filename) {
 
 // `resultId` keeps each job's outcome separate: one map's error card is
 // not replaced by another job finishing, only by that same job running again.
-async function trackJob(url, body, resultId) {
+// `info` ({ kind, mode, format, payloads }) is what usage statistics get.
+async function trackJob(url, body, resultId, info) {
     notices.close(resultId);
     jobStarted();
+    const started = Date.now();
     try {
         const { blob, filename } = await runJob(url, body);
         saveBlob(blob, filename);
         notices.show(resultId, 'success', () => t('download.done', { file: filename }));
+        track('pdf-download', pdfStats(info.payloads, { ...info, seconds: (Date.now() - started) / 1000 }));
         return true;
     } catch (err) {
+        track('pdf-failed', { kind: info.kind, mode: info.mode, reason: failureReason(err) });
         const message = () => (err instanceof JobError && err.key ? t(err.key, err.params) : err.message);
         notices.show(resultId, 'error', () => t('download.error', { message: message() }));
         return false;
@@ -1513,8 +1540,9 @@ async function downloadSingle(entry) {
     if (generatingIds.has(entry.id)) return;
     generatingIds.add(entry.id);
     renderList();
-    const ok = await trackJob('/generate-map-async', buildPayload(entry, entryExtent(entry), sharedSettings()),
-        `result-${entry.id}`);
+    const payload = buildPayload(entry, entryExtent(entry), sharedSettings());
+    const ok = await trackJob('/generate-map-async', payload, `result-${entry.id}`,
+        { kind: 'single', mode: state.mode, format: 'pdf', payloads: [payload] });
     generatingIds.delete(entry.id);
     if (ok) downloadedIds.add(entry.id);
     renderList();
@@ -1538,10 +1566,10 @@ el('downloadAllBtn').addEventListener('click', async () => {
     if (!maps.length) return;
     setDownloadAllBusy(true);
     const shared = sharedSettings();
-    await trackJob('/generate-maps-batch-async', {
-        output: el('batchFormat').value,
-        maps: maps.map(e => buildPayload(e, entryExtent(e), shared)),
-    }, 'result-batch');
+    const payloads = maps.map(e => buildPayload(e, entryExtent(e), shared));
+    const format = el('batchFormat').value;
+    await trackJob('/generate-maps-batch-async', { output: format, maps: payloads }, 'result-batch',
+        { kind: 'all', mode: state.mode, format, payloads });
     setDownloadAllBusy(false);
 });
 

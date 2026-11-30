@@ -17,6 +17,7 @@ from fastmap.core.config import (
     MML_API_KEY,
     MML_WMTS_URL,
     RENDER_WORKERS,
+    UMAMI,
 )
 from fastmap.schemas.map_request import BatchMapRequest, MapRequest
 from fastmap.services import mml_source
@@ -289,6 +290,12 @@ async def health():
 async def get_attribution():
     """The MML licence line printed on PDFs, so the frontend shows the same text."""
     return {"text": attribution()}
+
+
+@router.get("/api/config")
+async def get_config():
+    """Frontend settings: the Umami usage-statistics setup, or null for none."""
+    return {"umami": UMAMI}
 
 
 # ---------------------------------------------------------------------------

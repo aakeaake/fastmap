@@ -1,6 +1,6 @@
 import pytest
 
-from fastmap.core.config import parse_render_limits
+from fastmap.core.config import parse_render_limits, parse_umami
 
 
 def test_defaults():
@@ -45,3 +45,22 @@ def test_env_example_has_no_inline_comments_on_settings():
         setting = line.lstrip("#").strip()
         if "=" in setting and setting.split("=", 1)[0].isupper():
             assert "#" not in setting.split("=", 1)[1], line
+
+
+def test_umami_off_by_default():
+    assert parse_umami({}) is None
+    assert parse_umami({"UMAMI_WEBSITE_ID": "  "}) is None
+
+
+def test_umami_from_environment():
+    assert parse_umami({"UMAMI_WEBSITE_ID": " abc-123 "}) == {
+        "website_id": "abc-123",
+        "script_url": "https://cloud.umami.is/script.js",
+    }
+    env = {"UMAMI_WEBSITE_ID": "abc", "UMAMI_SCRIPT_URL": "https://stats.example/s.js"}
+    assert parse_umami(env)["script_url"] == "https://stats.example/s.js"
+
+
+def test_umami_script_must_be_https():
+    with pytest.raises(ValueError, match="UMAMI_SCRIPT_URL"):
+        parse_umami({"UMAMI_WEBSITE_ID": "abc", "UMAMI_SCRIPT_URL": "http://x/s.js"})
