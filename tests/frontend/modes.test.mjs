@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    MODES, defaultSetSettings, readSavedLayout, routeChanged, sameRoute, sanitizeMode, sanitizeSetSettings, settingsChanged,
+    MODES, defaultSetSettings, keptExtras, readSavedLayout, routeChanged, sameRoute, sanitizeMode, sanitizeSetSettings,
+    settingsChanged,
 } from '../../frontend/js/modes.js';
 
 test('three modes', () => {
@@ -130,6 +131,19 @@ test('a route set knows whether the route was replaced since (its extras go then
     // sets made before routes had ids, or no set: keep what is there
     assert.equal(sameRoute(defaultSetSettings('route'), 'r2'), true);
     assert.equal(sameRoute(null, 'r2'), true);
+});
+
+test('a new route set keeps the extras of the same route, named after it now', () => {
+    const sheets = [{ id: 1, title: 'Halti 1/2' }, { id: 2, title: 'Halti +1' }, { id: 3, title: 'Extra 3' }, { id: 4, title: 'Halti 2/2' }];
+    const made = { ...defaultSetSettings('route'), routeId: 'r1' };
+    const kept = (madeWith, routeId, name) => keptExtras(sheets, { madeWith, routeId, name, defaultNames: ['Route', 'Reitti'] })
+        .map(e => [e.id, e.title]);
+    assert.deepEqual(kept(made, 'r1', 'Kilpisjärvi'), [[2, 'Kilpisjärvi +1'], [3, 'Kilpisjärvi +3']]);
+    assert.deepEqual(kept(made, 'r1', 'Reitti'), [[2, 'Extra 1'], [3, 'Extra 3']]);
+    // another route: none; a set made before routes had ids: all
+    assert.deepEqual(kept(made, 'r2', 'Pallas'), []);
+    assert.deepEqual(kept(defaultSetSettings('route'), 'r2', 'Pallas'), [[2, 'Pallas +1'], [3, 'Pallas +3']]);
+    assert.deepEqual(kept(null, 'r2', 'Pallas'), [[2, 'Pallas +1'], [3, 'Pallas +3']]);
 });
 
 test('a set made before magnetic north lines existed does not report a change', () => {

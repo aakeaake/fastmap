@@ -21,7 +21,7 @@ import { CONTROL_SUFFIX, OPTION_VALUES, pickSheetSettings, sanitizeSheetSettings
 import { createRouteCard } from './route-card.js';
 import { MAX_BATCH, coverTitle, extraTitle, planCover } from './cover.js';
 import { LANGS, translate as translateIn } from './strings.js';
-import { routeChanged, sameRoute, sanitizeSetSettings, settingsChanged } from './modes.js';
+import { keptExtras, routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
 import { extend } from 'ol/extent.js';
 import { buildPayload, readRouteFeatures } from './payload.js';
 import { COURSE_MAX_POINTS, courseable, effectiveLook } from './course.js';
@@ -112,9 +112,11 @@ function newMap() {
 // An extra sheet of the route set (Extra 1, <name> +1, …): placed by hand,
 // kept when the set is made again
 const isExtra = e => sheetLabel(e.title)?.extra !== undefined;
-// The extras a new set keeps: all of them for the same route (edited or
-// not), none once another route was drawn or imported
-const keptExtras = () => (sameRoute(state.madeWith.route, route.id) ? modeMaps('route').filter(isExtra) : []);
+const DEFAULT_ROUTE_NAMES = LANGS.map(l => translateIn(l, 'gpx.myRoute'));
+// The extras a new route set keeps, named after the route now (modes.js)
+const extrasToKeep = () => keptExtras(modeMaps('route'), {
+    madeWith: state.madeWith.route, routeId: route.id, name: routeLabel(), defaultNames: DEFAULT_ROUTE_NAMES,
+});
 
 // A new extra sheet like the selected route sheet, in the middle of the view
 function addExtraSheet() {
@@ -122,7 +124,7 @@ function addExtraSheet() {
     if (!sheets.length || sheets.length >= MAX_BATCH) return;
     const like = active() ?? sheets[0];
     const k = nextExtraNumber(sheets.map(e => e.title));
-    const title = extraTitle(routeLabel(), k, LANGS.map(l => translateIn(l, 'gpx.myRoute')));
+    const title = extraTitle(routeLabel(), k, DEFAULT_ROUTE_NAMES);
     const full = { ...DEFAULTS, ...pickSheetSettings(like), margin: state.margin, mode: 'route', title };
     const center = nudgeCenter(visibleCenter(), sheets.map(entryCenter), contentMeters(full));
     setActive(createEntry(center, full).id);
@@ -1278,7 +1280,8 @@ function replaceSet(mode, items, settings, undoLabel) {
     const snapshot = snapshotOf(mode);
     const base = sheetBase(settings, state.margin, mode);
     // Extra route sheets stay where they are, made with the new settings
-    const extras = mode !== 'route' ? [] : keptExtras()
+    // and named after the route now
+    const extras = mode !== 'route' ? [] : extrasToKeep()
         .map(e => ({ center: entryCenter(e), orientation: e.orientation, title: e.title }));
     removeMode(mode);
     const created = [...items, ...extras].map(({ center, orientation, title }) => createEntry(center, { ...base, orientation, title }));
@@ -1305,7 +1308,7 @@ function renderCover() {
     section.hidden = !show;
     if (!show) return;
     const n = coverSheets().length;
-    const total = n + keptExtras().length;
+    const total = n + extrasToKeep().length;
     const over = total > MAX_BATCH;
     el('coverCount').textContent = over ? t('cover.tooMany', { count: formatNumber(total, locale()) })
         : n === 1 ? t('cover.countOne') : t('cover.count', { count: formatNumber(n, locale()) });
@@ -1317,7 +1320,7 @@ function renderCover() {
 function createCover() {
     const sheets = coverSheets();
     const n = sheets.length;
-    if (!n || n + keptExtras().length > MAX_BATCH) return;
+    if (!n || n + extrasToKeep().length > MAX_BATCH) return;
     const name = routeLabel();
     const items = sheets.map((sheet, i) => ({
         center: sheet.center, orientation: sheet.orientation, title: coverTitle(name, i + 1, n),
@@ -1432,6 +1435,13 @@ gpxInput.addEventListener('change', () => {
         const key = routeKey(route.lines);
         if (made?.routeKey === routeKey(saved.route.lines) && made.routeKey !== key) {
             state.madeWith.route = { ...made, routeKey: key };
+            persist();
+        }
+        // A route saved before routes had ids just got one; its set takes
+        // it too, so its extras go once another route is drawn or imported
+        const now = state.madeWith.route;
+        if (!saved.route.id && now && typeof now.routeId !== 'string') {
+            state.madeWith.route = { ...now, routeId: route.id };
             persist();
         }
     }
