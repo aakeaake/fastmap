@@ -113,13 +113,16 @@ button { font: inherit; color: inherit; }
 .set-head .set-summary { margin: 0; min-width: 0; padding-top: 5px; }
 .set-head .btn-text { flex: none; white-space: nowrap; }
 .index { --cell: 30px; display: grid; gap: 4px; justify-content: start; }
-.index-cell {
+.index-cell, .index-add {
     width: var(--cell); height: var(--cell); padding: 0; position: relative;
     border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
     font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink-2);
     cursor: pointer;
 }
-.index-cell:hover { background: var(--surface-2); color: var(--ink); }
+.index-cell:hover, .index-add:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.index-add { display: grid; place-items: center; border-style: dashed; }
+.index-add svg { width: 14px; height: 14px; }
+.index-add:disabled { opacity: .4; cursor: default; }
 .index-cell[aria-checked="true"] { border: 2px solid var(--active); background: var(--active-soft); color: var(--active); }
 .index-cell:focus-visible { outline-offset: 1px; }
 .index-cell.done::after {          /* downloaded and unchanged */

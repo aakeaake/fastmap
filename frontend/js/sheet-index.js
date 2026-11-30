@@ -4,16 +4,24 @@
 // Node tests.
 
 // The label printed on a sheet, from the end of its title: " 3/25" (route)
-// -> { n: 3 }; " B3" (atlas) -> { row: 1, col: 2, label: 'B3' }; else null
+// -> { n: 3 }; "Extra 2" or " +2" (a route set's extra sheet) -> { extra: 2, label: '+2' };
+// " B3" (atlas) -> { row: 1, col: 2, label: 'B3' }; else null
 export function sheetLabel(title) {
     if (typeof title !== 'string') return null;
     const route = title.match(/\s(\d+)\/\d+$/);
     if (route) return { n: Number(route[1]) };
+    const extra = title.match(/^Extra (\d+)$/) ?? title.match(/\s\+(\d+)$/);
+    if (extra) return { extra: Number(extra[1]), label: `+${extra[1]}` };
     const atlas = title.match(/\s([A-Z]{1,2})(\d{1,3})$/);
     if (!atlas) return null;
     let row = 0;
     for (const ch of atlas[1]) row = row * 26 + (ch.charCodeAt(0) - 64);
     return { row: row - 1, col: Number(atlas[2]) - 1, label: `${atlas[1]}${atlas[2]}` };
+}
+
+// The number for a new extra sheet: one past the highest among `titles`
+export function nextExtraNumber(titles) {
+    return Math.max(0, ...titles.map(t => sheetLabel(t)?.extra ?? 0)) + 1;
 }
 
 // Cells in order, wrapped `maxCols` to a row
@@ -33,9 +41,11 @@ function strip(items, maxCols) {
 export function indexLayout(mode, sheets, { maxCols }) {
     const read = sheets.map(s => ({ id: s.id, l: sheetLabel(s.title) }));
     if (mode === 'route') {
-        const labelled = read.filter(r => r.l && 'n' in r.l).sort((a, b) => a.l.n - b.l.n);
-        const rest = read.filter(r => !(r.l && 'n' in r.l));
-        return strip([...labelled, ...rest].map((r, i) => ({ id: r.id, label: r.l && 'n' in r.l ? String(r.l.n) : String(i + 1) })), maxCols);
+        // Walking order, then the extra sheets, then any without a label
+        const of = key => read.filter(r => r.l && key in r.l).sort((a, b) => a.l[key] - b.l[key]);
+        const rest = read.filter(r => !(r.l && ('n' in r.l || 'extra' in r.l)));
+        const label = (r, i) => (r.l && 'n' in r.l ? String(r.l.n) : r.l?.label ?? String(i + 1));
+        return strip([...of('n'), ...of('extra'), ...rest].map((r, i) => ({ id: r.id, label: label(r, i) })), maxCols);
     }
     const labelled = read.filter(r => r.l && 'row' in r.l)
         .sort((a, b) => a.l.row - b.l.row || a.l.col - b.l.col);

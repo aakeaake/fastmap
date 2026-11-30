@@ -20,9 +20,10 @@ export function shortName(name) {
 }
 
 // [name, label] for a route or atlas sheet title: "Halti 12/25" ->
-// ["Halti", " 12/25"], "Atlas B3" -> ["Atlas", " B3"]; no label -> [name, '']
+// ["Halti", " 12/25"], "Halti +2" -> ["Halti", " +2"], "Atlas B3" ->
+// ["Atlas", " B3"]; no label -> [name, '']
 export function splitSetLabel(name) {
-    const suffix = name.match(/ (\d+\/\d+|[A-Z]{1,2}\d{1,3})$/)?.[0] ?? '';
+    const suffix = name.match(/ (\d+\/\d+|\+\d+|[A-Z]{1,2}\d{1,3})$/)?.[0] ?? '';
     return [name.slice(0, name.length - suffix.length), suffix];
 }
 

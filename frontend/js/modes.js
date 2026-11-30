@@ -4,9 +4,10 @@
 // Node tests.
 import { DEFAULTS, MODES, ORIENTATIONS } from './constants.js';
 import { ATLAS_OVERLAP_OPTIONS } from './atlas.js';
-import { DEFAULT_OVERLAP, OVERLAP_OPTIONS } from './cover.js';
+import { DEFAULT_OVERLAP, OVERLAP_OPTIONS, extraTitle } from './cover.js';
 import { SHEET_KEYS, pickSheetSettings, sanitizeSheetSettings } from './print-settings.js';
 import { parseMargin, sanitizeMode, sanitizeSavedMap } from './saved.js';
+import { sheetLabel } from './sheet-index.js';
 
 export { MODES, sanitizeMode };
 
@@ -33,6 +34,8 @@ export function sanitizeSetSettings(mode, data) {
         ...(Number.isFinite(data.margin) ? { margin: parseMargin(data.margin) } : {}),
         // and a route set the route it covered (route.js routeKey)
         ...(typeof data.routeKey === 'string' ? { routeKey: data.routeKey } : {}),
+        // and which route that was (route.js id), to drop extras for another
+        ...(typeof data.routeId === 'string' ? { routeId: data.routeId } : {}),
     };
 }
 
@@ -48,6 +51,24 @@ export function settingsChanged(block, madeWith, margin) {
 // the route was recorded, or no set: no change to report.)
 export function routeChanged(madeWith, key) {
     return !!madeWith && typeof madeWith.routeKey === 'string' && madeWith.routeKey !== key;
+}
+
+// Were the set's sheets made for this route, perhaps edited since (not one
+// drawn or imported after)? Sets made before routes had ids, or no set: yes.
+export function sameRoute(madeWith, id) {
+    return typeof madeWith?.routeId !== 'string' || madeWith.routeId === id;
+}
+
+// The extra sheets (Extra 1, <name> +1, …) a new route set keeps from
+// `sheets`, each retitled for the route's name now (`name`, a default one
+// among `defaultNames`): all of them for the same route, none for another
+// (sameRoute). Returns copies of the kept sheets with the new title.
+export function keptExtras(sheets, { madeWith, routeId, name, defaultNames }) {
+    if (!sameRoute(madeWith, routeId)) return [];
+    return sheets.flatMap(s => {
+        const k = sheetLabel(s.title)?.extra;
+        return k === undefined ? [] : [{ ...s, title: extraTitle(name, k, defaultNames) }];
+    });
 }
 
 // Saved maps data -> { maps: [{ settings, coords }], activeIds, margin,

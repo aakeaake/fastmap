@@ -19,13 +19,15 @@ import { createNotices } from './notices.js';
 import { createPanes } from './panes.js';
 import { CONTROL_SUFFIX, OPTION_VALUES, pickSheetSettings, sanitizeSheetSettings, sheetBase } from './print-settings.js';
 import { createRouteCard } from './route-card.js';
-import { MAX_BATCH, coverTitle, planCover } from './cover.js';
-import { routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
+import { MAX_BATCH, coverTitle, extraTitle, planCover } from './cover.js';
+import { LANGS, translate as translateIn } from './strings.js';
+import { keptExtras, routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
 import { extend } from 'ol/extent.js';
 import { buildPayload, readRouteFeatures } from './payload.js';
 import { COURSE_MAX_POINTS, courseable, effectiveLook } from './course.js';
 import {
-    NO_ROUTE, ROUTE_KEY, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, simplifyTrack, toGpx,
+    NO_ROUTE, ROUTE_KEY, formatKm, newRouteId, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, simplifyTrack,
+    toGpx,
 } from './route.js';
 import {
     DEFAULT_STYLE, ROUTE_STYLE_KEY, lookWidthMm, parseWidthMm, rgba, sanitizeRouteStyle, screenWidthPx,
@@ -38,7 +40,7 @@ import {
     active, createEntry, entryCenter, entryExtent, getEntry, modeMaps, placeEntry, restoreFrom, serialize, setActiveId, state,
     syncLabel,
 } from './state.js';
-import { fitColumns, indexLayout, moveInIndex, nudgeCenter, sheetLabel } from './sheet-index.js';
+import { fitColumns, indexLayout, moveInIndex, nextExtraNumber, nudgeCenter, sheetLabel } from './sheet-index.js';
 import { atlasCountLabel, attributionLabel, createdLabel, deletedLabel, displayName, mapSummary, progressLabel, setSummaryLabel, shortName, splitSetLabel } from './text.js';
 
 const el = id => document.getElementById(id);
@@ -107,6 +109,28 @@ function newMap() {
     setActive(createEntry(center, full).id);
 }
 
+// An extra sheet of the route set (Extra 1, <name> +1, …): placed by hand,
+// kept when the set is made again
+const isExtra = e => sheetLabel(e.title)?.extra !== undefined;
+const DEFAULT_ROUTE_NAMES = LANGS.map(l => translateIn(l, 'gpx.myRoute'));
+// The extras a new route set keeps, named after the route now (modes.js)
+const extrasToKeep = () => keptExtras(modeMaps('route'), {
+    madeWith: state.madeWith.route, routeId: route.id, name: routeLabel(), defaultNames: DEFAULT_ROUTE_NAMES,
+});
+
+// A new extra sheet like the selected route sheet, in the middle of the view
+function addExtraSheet() {
+    const sheets = modeMaps('route');
+    if (!sheets.length || sheets.length >= MAX_BATCH) return;
+    const like = active() ?? sheets[0];
+    const k = nextExtraNumber(sheets.map(e => e.title));
+    const title = extraTitle(routeLabel(), k, DEFAULT_ROUTE_NAMES);
+    const full = { ...DEFAULTS, ...pickSheetSettings(like), margin: state.margin, mode: 'route', title };
+    const center = nudgeCenter(visibleCenter(), sheets.map(entryCenter), contentMeters(full));
+    setActive(createEntry(center, full).id);
+    renderCover();   // the batch limit counts extras
+}
+
 // An undo snapshot of one mode's maps
 const snapshotOf = (mode = state.mode) => ({ mode, data: serialize({ mode }) });
 
@@ -127,6 +151,7 @@ function deleteEntry(id) {
         renderList();
         persist();
     }
+    if (gone.mode === 'route' && isExtra(gone)) renderCover();   // the batch limit counts extras
     // Name it in whatever language is showing when the message is drawn
     offerUndo(() => t('map.deleted', { name: displayName(gone, i, getLang()) }), snapshot);
 }
@@ -149,6 +174,7 @@ function clearAll() {
     else {
         renderList();
         persist();
+        if (state.mode === 'route') renderCover();   // its extras went too
         focusSetStart();
     }
     offerUndo(() => deletedLabel(count, getLang()), snapshot);
@@ -448,6 +474,14 @@ el('mapsShowAll').addEventListener('click', () => { mapsExpanded = !mapsExpanded
 // one line for the selected sheet. Cells show the printed labels.
 const indexLayouts = { route: null, atlas: null };
 
+// The Route index's last cell: adds an extra sheet (not one of the radios,
+// so the arrows skip it and Tab reaches it)
+const addSheetBtn = document.createElement('button');
+addSheetBtn.type = 'button';
+addSheetBtn.className = 'index-add';
+addSheetBtn.innerHTML = icon('plus');
+addSheetBtn.addEventListener('click', addExtraSheet);
+
 function renderIndex(mode) {
     const sheets = modeMaps(mode);
     el(`${mode}Set`).hidden = !sheets.length;
@@ -457,17 +491,23 @@ function renderIndex(mode) {
         return;
     }
     const idx = el(`${mode}Index`);
-    const focusIn = idx.contains(document.activeElement);
-    const layout = indexLayout(mode, sheets, { maxCols: indexColumns(idx) });
-    indexLayouts[mode] = { ...layout, maxCols: indexColumns(idx) };
+    const focusIn = idx.contains(document.activeElement) && document.activeElement !== addSheetBtn;
+    const maxCols = indexColumns(idx);
+    const layout = indexLayout(mode, sheets, { maxCols });
+    indexLayouts[mode] = { ...layout, maxCols };
     el(`${mode}Summary`).textContent = setSummaryLabel(sheets.length, sheets[0], getLang());
 
     const cur = state.mode === mode ? active() : null;
     const focusId = cur?.id ?? layout.cells[0].id;
-    idx.style.gridTemplateColumns = `repeat(${layout.cols}, var(--cell))`;
+    // Route: [+] in the slot after the last sheet (a new row when it is full)
+    const last = layout.cells[layout.cells.length - 1];
+    const addAt = mode !== 'route' ? null
+        : last.col + 1 < maxCols ? [last.row, last.col + 1] : [last.row + 1, 0];
+    const cols = addAt ? Math.max(layout.cols, addAt[1] + 1) : layout.cols;
+    idx.style.gridTemplateColumns = `repeat(${cols}, var(--cell))`;
     // The same cells as before: update them in place, so a screen reader
     // doesn't announce the focused cell again on every download tick
-    const old = [...idx.children];
+    const old = [...idx.querySelectorAll('.index-cell')];
     const same = old.length === layout.cells.length && layout.cells.every((c, i) =>
         old[i].dataset.id === String(c.id) && old[i].textContent === c.label
         && old[i].style.gridRow === String(c.row + 1) && old[i].style.gridColumn === String(c.col + 1));
@@ -490,7 +530,16 @@ function renderIndex(mode) {
         b.classList.toggle('done', !generatingIds.has(c.id) && downloadedIds.has(c.id));
         return b;
     });
-    if (!same) idx.replaceChildren(...cells);
+    const addFocused = document.activeElement === addSheetBtn;   // moving it drops focus
+    if (!same) idx.replaceChildren(...cells, ...(addAt ? [addSheetBtn] : []));
+    if (addFocused && addAt) addSheetBtn.focus();
+    if (addAt) {
+        addSheetBtn.style.gridRow = String(addAt[0] + 1);
+        addSheetBtn.style.gridColumn = String(addAt[1] + 1);
+        addSheetBtn.disabled = sheets.length >= MAX_BATCH;
+        addSheetBtn.setAttribute('aria-label', t('cover.addSheet'));
+        addSheetBtn.title = t('cover.addSheet');
+    }
     if (focusIn) idx.querySelector('[tabindex="0"]')?.focus();
 
     el(`${mode}Selected`).hidden = !cur;
@@ -881,7 +930,7 @@ function renderRouteColor() {
 function setRoute(next) {
     if (undoSnapshot?.route) hideToast();
     const lines = (next.lines ?? []).filter(line => line.length >= 2);
-    route = lines.length ? { ...NO_ROUTE, ...next, lines } : NO_ROUTE;
+    route = lines.length ? { ...NO_ROUTE, ...next, lines, id: next.id || newRouteId() } : NO_ROUTE;
     const layerSource = gpxLayer.getSource();
     layerSource.clear();
     if (route.lines.length) layerSource.addFeature(routeFeature(route.lines));
@@ -1230,8 +1279,12 @@ function renderSetButton(mode, disabled) {
 function replaceSet(mode, items, settings, undoLabel) {
     const snapshot = snapshotOf(mode);
     const base = sheetBase(settings, state.margin, mode);
+    // Extra route sheets stay where they are, made with the new settings
+    // and named after the route now
+    const extras = mode !== 'route' ? [] : extrasToKeep()
+        .map(e => ({ center: entryCenter(e), orientation: e.orientation, title: e.title }));
     removeMode(mode);
-    const created = items.map(({ center, orientation, title }) => createEntry(center, { ...base, orientation, title }));
+    const created = [...items, ...extras].map(({ center, orientation, title }) => createEntry(center, { ...base, orientation, title }));
     state.madeWith[mode] = { ...settings, margin: state.margin };
     setActiveId(created[0].id);
     showMode();
@@ -1255,24 +1308,25 @@ function renderCover() {
     section.hidden = !show;
     if (!show) return;
     const n = coverSheets().length;
-    const count = formatNumber(n, locale());
-    el('coverCount').textContent = n > MAX_BATCH ? t('cover.tooMany', { count })
-        : n === 1 ? t('cover.countOne') : t('cover.count', { count });
-    el('coverCount').classList.toggle('warn', n > MAX_BATCH);
+    const total = n + extrasToKeep().length;
+    const over = total > MAX_BATCH;
+    el('coverCount').textContent = over ? t('cover.tooMany', { count: formatNumber(total, locale()) })
+        : n === 1 ? t('cover.countOne') : t('cover.count', { count: formatNumber(n, locale()) });
+    el('coverCount').classList.toggle('warn', over);
     el('coverRouteHidden').hidden = routeStyle.show;
-    renderSetButton('route', !n || n > MAX_BATCH);
+    renderSetButton('route', !n || over);
 }
 
 function createCover() {
     const sheets = coverSheets();
     const n = sheets.length;
-    if (!n || n > MAX_BATCH) return;
+    if (!n || n + extrasToKeep().length > MAX_BATCH) return;
     const name = routeLabel();
     const items = sheets.map((sheet, i) => ({
         center: sheet.center, orientation: sheet.orientation, title: coverTitle(name, i + 1, n),
     }));
     // The sheets remember the route they cover, to notice a later edit
-    const made = { ...readBlock('route'), routeKey: routeKey(route.lines) };
+    const made = { ...readBlock('route'), routeKey: routeKey(route.lines), routeId: route.id };
     replaceSet('route', items, made, () => createdLabel(n, name, getLang()));
 }
 el('coverBtn').addEventListener('click', createCover);
@@ -1381,6 +1435,13 @@ gpxInput.addEventListener('change', () => {
         const key = routeKey(route.lines);
         if (made?.routeKey === routeKey(saved.route.lines) && made.routeKey !== key) {
             state.madeWith.route = { ...made, routeKey: key };
+            persist();
+        }
+        // A route saved before routes had ids just got one; its set takes
+        // it too, so its extras go once another route is drawn or imported
+        const now = state.madeWith.route;
+        if (!saved.route.id && now && typeof now.routeId !== 'string') {
+            state.madeWith.route = { ...now, routeId: route.id };
             persist();
         }
     }
