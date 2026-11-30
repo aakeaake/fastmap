@@ -4,6 +4,12 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 
 ## Unreleased
 
+### Added
+- Route tab: a + at the end of the sheet list adds an extra map, for a
+  place off the route. It is named `Extra 1`, `Extra 2`, … or, when the
+  route has a name of its own, `<route name> +1`, … Extra maps stay when
+  the maps are updated, and count toward the 25-map limit.
+
 ### Changed
 - The Docker image installs the dependency versions in `uv.lock`, the ones
   CI tests, hash-checked; before, every build took the newest releases.

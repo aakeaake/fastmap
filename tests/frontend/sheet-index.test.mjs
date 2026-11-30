@@ -11,8 +11,8 @@ test('labels come from the title suffix', () => {
 });
 
 test('extra sheets: labels, numbering and place in the route strip', () => {
-    assert.deepEqual(sheetLabel('Extra 3'), { extra: 3 });
-    assert.deepEqual(sheetLabel('Halti +2'), { extra: 2 });
+    assert.deepEqual(sheetLabel('Extra 3'), { extra: 3, label: '+3' });
+    assert.deepEqual(sheetLabel('Halti +2'), { extra: 2, label: '+2' });
     assert.deepEqual(sheetLabel('Extra 4/12'), { n: 4 });
     assert.equal(sheetLabel('Extra'), null);
     assert.equal(nextExtraNumber([]), 1);
