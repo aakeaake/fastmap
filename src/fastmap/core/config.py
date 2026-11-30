@@ -70,3 +70,20 @@ def parse_render_limits(env: Mapping[str, str]) -> tuple[int, int, float, int]:
 # TILE_FETCH_WORKERS: MML tile downloads in flight at once, process-wide
 # (shared by all renders); lower it if MML answers 429.
 RENDER_WORKERS, MAX_PENDING_JOBS, JOB_TTL_S, TILE_FETCH_WORKERS = parse_render_limits(os.environ)
+
+UMAMI_DEFAULT_SCRIPT = "https://cloud.umami.is/script.js"
+
+
+def parse_umami(env: Mapping[str, str]) -> dict | None:
+    """Usage statistics: {"website_id", "script_url"} for Umami, or None (the
+    default) when UMAMI_WEBSITE_ID is unset, so no analytics loads."""
+    website_id = env.get("UMAMI_WEBSITE_ID", "").strip()
+    if not website_id:
+        return None
+    script_url = env.get("UMAMI_SCRIPT_URL", "").strip() or UMAMI_DEFAULT_SCRIPT
+    if not script_url.startswith("https://"):
+        raise ValueError(f"UMAMI_SCRIPT_URL must be an https:// URL, got {script_url!r}")
+    return {"website_id": website_id, "script_url": script_url}
+
+
+UMAMI = parse_umami(os.environ)

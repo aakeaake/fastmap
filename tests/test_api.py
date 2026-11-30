@@ -27,6 +27,17 @@ def test_health():
     assert resp.status_code == 200
 
 
+def test_config_without_umami(monkeypatch):
+    monkeypatch.setattr("fastmap.api.routes.UMAMI", None)
+    assert client.get("/api/config").json() == {"umami": None}
+
+
+def test_config_with_umami(monkeypatch):
+    umami = {"website_id": "abc", "script_url": "https://cloud.umami.is/script.js"}
+    monkeypatch.setattr("fastmap.api.routes.UMAMI", umami)
+    assert client.get("/api/config").json() == {"umami": umami}
+
+
 def test_generate_map_bbox_ok():
     payload = {
         "bbox": {"minx": 428100, "miny": 6665230, "maxx": 431900, "maxy": 6670770},
