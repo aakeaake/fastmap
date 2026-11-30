@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    MODES, defaultSetSettings, readSavedLayout, routeChanged, sanitizeMode, sanitizeSetSettings, settingsChanged,
+    MODES, defaultSetSettings, readSavedLayout, routeChanged, sameRoute, sanitizeMode, sanitizeSetSettings, settingsChanged,
 } from '../../frontend/js/modes.js';
 
 test('three modes', () => {
@@ -119,6 +119,17 @@ test('a route set remembers which route its sheets were made for', () => {
     // sets made before the key existed, or no set: nothing to report
     assert.equal(routeChanged(defaultSetSettings('route'), 'def456'), false);
     assert.equal(routeChanged(null, 'def456'), false);
+});
+
+test('a route set knows whether the route was replaced since (its extras go then)', () => {
+    const made = { ...defaultSetSettings('route'), routeId: 'r1' };
+    assert.equal(sanitizeSetSettings('route', made).routeId, 'r1');
+    assert.equal('routeId' in sanitizeSetSettings('route', { ...made, routeId: 42 }), false);
+    assert.equal(sameRoute(made, 'r1'), true);
+    assert.equal(sameRoute(made, 'r2'), false);
+    // sets made before routes had ids, or no set: keep what is there
+    assert.equal(sameRoute(defaultSetSettings('route'), 'r2'), true);
+    assert.equal(sameRoute(null, 'r2'), true);
 });
 
 test('a set made before magnetic north lines existed does not report a change', () => {

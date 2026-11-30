@@ -33,6 +33,8 @@ export function sanitizeSetSettings(mode, data) {
         ...(Number.isFinite(data.margin) ? { margin: parseMargin(data.margin) } : {}),
         // and a route set the route it covered (route.js routeKey)
         ...(typeof data.routeKey === 'string' ? { routeKey: data.routeKey } : {}),
+        // and which route that was (route.js id), to drop extras for another
+        ...(typeof data.routeId === 'string' ? { routeId: data.routeId } : {}),
     };
 }
 
@@ -48,6 +50,12 @@ export function settingsChanged(block, madeWith, margin) {
 // the route was recorded, or no set: no change to report.)
 export function routeChanged(madeWith, key) {
     return !!madeWith && typeof madeWith.routeKey === 'string' && madeWith.routeKey !== key;
+}
+
+// Were the set's sheets made for this route, perhaps edited since (not one
+// drawn or imported after)? Sets made before routes had ids, or no set: yes.
+export function sameRoute(madeWith, id) {
+    return typeof madeWith?.routeId !== 'string' || madeWith.routeId === id;
 }
 
 // Saved maps data -> { maps: [{ settings, coords }], activeIds, margin,

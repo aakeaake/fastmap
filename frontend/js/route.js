@@ -1,5 +1,6 @@
 // The route: length, GPX export and saved data. Pure (no OpenLayers), so it
-// runs in Node tests. A route is { name, lines, track, waypoints }: lines is
+// runs in Node tests. A route is { id, name, lines, track, waypoints }: id
+// is new for each drawn or imported route and kept through edits; lines is
 // a list of lines, a line a list of [x, y] points in EPSG:3067 metres; track
 // is true for a recorded GPS track (simplified, never a course); waypoints
 // are [{ x, y, name }]. A route is replaced, never changed in place.
@@ -8,7 +9,10 @@ import { formatNumber } from './format.js';
 
 export const ROUTE_KEY = 'fastmap.route.v1';
 
-export const NO_ROUTE = Object.freeze({ name: '', lines: [], track: false, waypoints: [] });
+export const NO_ROUTE = Object.freeze({ id: '', name: '', lines: [], track: false, waypoints: [] });
+
+// An id for a new route (unique enough within one browser)
+export const newRouteId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 // Planar length in metres (EPSG:3067 is metric, exact enough for a hike)
 export function routeLengthM(lines) {
@@ -127,8 +131,8 @@ export function toGpx(name, lines, toLonLat, { asRoute = false, waypoints = [] }
 }
 
 // showOnPrint is saved for older versions, which read it here
-export function serializeRoute({ name, lines, track, waypoints }, showOnPrint) {
-    return { v: 1, name, lines, track, waypoints, showOnPrint };
+export function serializeRoute({ id, name, lines, track, waypoints }, showOnPrint) {
+    return { v: 1, id, name, lines, track, waypoints, showOnPrint };
 }
 const MAX_WAYPOINTS = 500; // the API's limits, as in schemas/map_request.py
 const WAYPOINT_NAME_MAX = 40;
@@ -162,8 +166,9 @@ export function sanitizeSavedRoute(data) {
         : typeof data.source === 'string' ? data.source === 'trk'
             : !(lines.length === 1 && lines[0].length <= COURSE_MAX_POINTS);
     const name = typeof data.name === 'string' ? data.name : '';
+    const id = typeof data.id === 'string' ? data.id : '';
     return {
-        route: { name, lines, track, waypoints: sanitizeWaypoints(data.waypoints) },
+        route: { id, name, lines, track, waypoints: sanitizeWaypoints(data.waypoints) },
         showOnPrint: data.showOnPrint !== false,
     };
 }

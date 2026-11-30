@@ -36,7 +36,7 @@ test('toGpx escapes XML in the name', () => {
 });
 
 test('sanitizeSavedRoute round-trips and rejects junk', () => {
-    const route = { name: 'Oma reitti', lines: [[[1, 2], [3, 4]]], track: false, waypoints: [{ x: 5, y: 6, name: 'Kota' }] };
+    const route = { id: 'r1', name: 'Oma reitti', lines: [[[1, 2], [3, 4]]], track: false, waypoints: [{ x: 5, y: 6, name: 'Kota' }] };
     assert.deepEqual(serializeRoute(route, false), { v: 1, ...route, showOnPrint: false });
     assert.deepEqual(sanitizeSavedRoute(serializeRoute(route, false)), { route, showOnPrint: false });
     for (const bad of [null, 42, 'x', [], {}, { v: 1, name: 'x', lines: 'no' },
@@ -49,7 +49,9 @@ test('sanitizeSavedRoute round-trips and rejects junk', () => {
     assert.equal(sanitizeSavedRoute({ v: 1, name: 'x', lines: [[[1, 2]]], showOnPrint: true }), null);
     // missing showOnPrint defaults to true, non-string name to ''
     assert.deepEqual(sanitizeSavedRoute({ v: 1, name: 5, lines: [[[1, 2], [3, 4]]] }),
-                     { route: { name: '', lines: [[[1, 2], [3, 4]]], track: false, waypoints: [] }, showOnPrint: true });
+                     { route: { id: '', name: '', lines: [[[1, 2], [3, 4]]], track: false, waypoints: [] }, showOnPrint: true });
+    // a route saved before it had an id, or a bad one: no id
+    assert.equal(sanitizeSavedRoute({ v: 1, id: 7, lines: [[[1, 2], [3, 4]]] }).route.id, '');
 });
 
 test('routeKey: the same route gives the same short key, a changed one another', () => {
@@ -80,7 +82,7 @@ test('a route saved by an older version loads: one short line is drawn, else a t
 });
 
 test('no route is empty and cannot be changed', () => {
-    assert.deepEqual(NO_ROUTE, { name: '', lines: [], track: false, waypoints: [] });
+    assert.deepEqual(NO_ROUTE, { id: '', name: '', lines: [], track: false, waypoints: [] });
     assert.ok(Object.isFrozen(NO_ROUTE));
 });
 

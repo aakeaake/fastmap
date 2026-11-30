@@ -21,12 +21,13 @@ import { CONTROL_SUFFIX, OPTION_VALUES, pickSheetSettings, sanitizeSheetSettings
 import { createRouteCard } from './route-card.js';
 import { MAX_BATCH, coverTitle, extraTitle, planCover } from './cover.js';
 import { LANGS, translate as translateIn } from './strings.js';
-import { routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
+import { routeChanged, sameRoute, sanitizeSetSettings, settingsChanged } from './modes.js';
 import { extend } from 'ol/extent.js';
 import { buildPayload, readRouteFeatures } from './payload.js';
 import { COURSE_MAX_POINTS, courseable, effectiveLook } from './course.js';
 import {
-    NO_ROUTE, ROUTE_KEY, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, simplifyTrack, toGpx,
+    NO_ROUTE, ROUTE_KEY, formatKm, newRouteId, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, simplifyTrack,
+    toGpx,
 } from './route.js';
 import {
     DEFAULT_STYLE, ROUTE_STYLE_KEY, lookWidthMm, parseWidthMm, rgba, sanitizeRouteStyle, screenWidthPx,
@@ -110,6 +111,9 @@ function newMap() {
 // An extra sheet of the route set (Extra 1, <name> +1, …): placed by hand,
 // kept when the set is made again
 const isExtra = e => sheetLabel(e.title)?.extra !== undefined;
+// The extras a new set keeps: all of them for the same route (edited or
+// not), none once another route was drawn or imported
+const keptExtras = () => (sameRoute(state.madeWith.route, route.id) ? modeMaps('route').filter(isExtra) : []);
 
 // A new extra sheet like the selected route sheet, in the middle of the view
 function addExtraSheet() {
@@ -917,7 +921,7 @@ function renderRouteColor() {
 function setRoute(next) {
     if (undoSnapshot?.route) hideToast();
     const lines = (next.lines ?? []).filter(line => line.length >= 2);
-    route = lines.length ? { ...NO_ROUTE, ...next, lines } : NO_ROUTE;
+    route = lines.length ? { ...NO_ROUTE, ...next, lines, id: next.id || newRouteId() } : NO_ROUTE;
     const layerSource = gpxLayer.getSource();
     layerSource.clear();
     if (route.lines.length) layerSource.addFeature(routeFeature(route.lines));
@@ -1264,7 +1268,7 @@ function replaceSet(mode, items, settings, undoLabel) {
     const snapshot = snapshotOf(mode);
     const base = sheetBase(settings, state.margin, mode);
     // Extra route sheets stay where they are, made with the new settings
-    const extras = mode !== 'route' ? [] : modeMaps('route').filter(isExtra)
+    const extras = mode !== 'route' ? [] : keptExtras()
         .map(e => ({ center: entryCenter(e), orientation: e.orientation, title: e.title }));
     removeMode(mode);
     const created = [...items, ...extras].map(({ center, orientation, title }) => createEntry(center, { ...base, orientation, title }));
@@ -1291,7 +1295,7 @@ function renderCover() {
     section.hidden = !show;
     if (!show) return;
     const n = coverSheets().length;
-    const total = n + modeMaps('route').filter(isExtra).length;   // extras are kept
+    const total = n + keptExtras().length;
     const over = total > MAX_BATCH;
     el('coverCount').textContent = over ? t('cover.tooMany', { count: formatNumber(total, locale()) })
         : n === 1 ? t('cover.countOne') : t('cover.count', { count: formatNumber(n, locale()) });
@@ -1303,13 +1307,13 @@ function renderCover() {
 function createCover() {
     const sheets = coverSheets();
     const n = sheets.length;
-    if (!n || n + modeMaps('route').filter(isExtra).length > MAX_BATCH) return;
+    if (!n || n + keptExtras().length > MAX_BATCH) return;
     const name = routeLabel();
     const items = sheets.map((sheet, i) => ({
         center: sheet.center, orientation: sheet.orientation, title: coverTitle(name, i + 1, n),
     }));
     // The sheets remember the route they cover, to notice a later edit
-    const made = { ...readBlock('route'), routeKey: routeKey(route.lines) };
+    const made = { ...readBlock('route'), routeKey: routeKey(route.lines), routeId: route.id };
     replaceSet('route', items, made, () => createdLabel(n, name, getLang()));
 }
 el('coverBtn').addEventListener('click', createCover);
