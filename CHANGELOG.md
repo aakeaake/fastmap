@@ -4,6 +4,12 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 
 ## Unreleased
 
+### Added
+- Usage statistics with Umami, off unless `UMAMI_WEBSITE_ID` is set: page
+  loads, and each PDF download with its print settings, failures, GPX imports
+  and drawn routes; no cookies, no route or title content. Opening
+  `/#toggle-stats` leaves a browser out of the statistics.
+
 ### Changed
 - The Docker image installs the dependency versions in `uv.lock`, the ones
   CI tests, hash-checked; before, every build took the newest releases.
