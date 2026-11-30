@@ -81,6 +81,7 @@ test('atlasCountLabel for a grid too big to lay out', () => {
 test('shortName keeps the set label', () => {
     assert.equal(shortName('Kilpisjärvi – Halti 12/25'), 'Kilpisjär… 12/25');
     assert.equal(shortName('Saariselkä long atlas name B3'), 'Saariselkä l… B3');
+    assert.equal(shortName('Kilpisjärvi – Halti +2'), 'Kilpisjärvi … +2');
     assert.equal(shortName('Nuuksio'), 'Nuuksio');
     assert.equal(shortName('Nuuksio national park east'), 'Nuuksio nationa…');
     assert.equal(shortName(''), '');
