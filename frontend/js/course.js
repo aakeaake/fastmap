@@ -67,11 +67,17 @@ export function startTriangle(p, toward, side) {
     });
 }
 
-// Can this route ({ track, lines }) be drawn as a course?
-export function courseable({ track, lines }) {
-    return !track && lines.length === 1
-        && lines[0].length >= 2 && lines[0].length <= COURSE_MAX_POINTS;
+// Why this route ({ track, lines }) cannot be drawn as a course: 'track' (a
+// GPS track), 'lines' (not one line) or 'points' (too many, or too few);
+// null when it can
+export function courseBlock({ track, lines }) {
+    if (track) return 'track';
+    if (lines.length !== 1) return 'lines';
+    return lines[0].length >= 2 && lines[0].length <= COURSE_MAX_POINTS ? null : 'points';
 }
+
+// Can this route be drawn as a course?
+export const courseable = route => courseBlock(route) === null;
 
 // The look the route is drawn with: the chosen one, or line when it cannot
 // be a course

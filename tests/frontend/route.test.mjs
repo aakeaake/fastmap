@@ -1,9 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    NO_ROUTE, ROUTE_KEY, TRACK_TOLERANCE_M, formatKm, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute,
-    simplifyLine, simplifyTrack, toGpx,
+    NO_ROUTE, ROUTE_KEY, TRACK_TOLERANCE_M, formatKm, routeAfterDrawing, routeKey, routeLengthM, sanitizeSavedRoute,
+    serializeRoute, simplifyLine, simplifyTrack, toGpx,
 } from '../../frontend/js/route.js';
+
+test('routeAfterDrawing: a new route, one more line, or edited lines', () => {
+    const a = [[0, 0], [1, 1]];
+    const b = [[2, 2], [3, 3]];
+    const route = { name: 'Halti', lines: [a], track: true, waypoints: [{ x: 1, y: 1, name: 'Kota' }] };
+    const opts = (mode, adding) => ({ mode, adding, defaultName: 'Route' });
+    assert.deepEqual(routeAfterDrawing(route, [b], opts('draw', true)), { ...route, lines: [a, b] });
+    assert.deepEqual(routeAfterDrawing(route, [b], opts('draw', false)), { name: 'Route', lines: [b] });
+    assert.deepEqual(routeAfterDrawing(route, [b], opts('edit', true)), { ...route, lines: [b] });
+    // adding with no route yet draws a new one
+    assert.deepEqual(routeAfterDrawing(NO_ROUTE, [b], opts('draw', true)), { name: 'Route', lines: [b] });
+});
 
 test('the saved route has its own storage key', () => {
     assert.equal(ROUTE_KEY, 'fastmap.route.v1');

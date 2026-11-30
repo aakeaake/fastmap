@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    COURSE_MAX_POINTS, courseLegs, courseable, effectiveLook, finishOuterRadius, numberDirection, shortenLeg, startTriangle,
+    COURSE_MAX_POINTS, courseBlock, courseLegs, courseable, effectiveLook, finishOuterRadius, numberDirection, shortenLeg, startTriangle,
 } from '../../frontend/js/course.js';
 
 // Same cases as tests/test_course_geometry.py: both sides draw the same course
@@ -75,4 +75,12 @@ test('effectiveLook falls back to line when the route cannot be a course', () =>
 test('finishOuterRadius keeps a clear gap between the finish circles', () => {
     assert.equal(finishOuterRadius(9, 13, 1, 3), 13);   // thin line: as drawn
     assert.equal(finishOuterRadius(9, 13, 4, 3), 16);   // thick line: the outer circle moves out
+});
+
+test('courseBlock: why a route cannot be a course', () => {
+    assert.equal(courseBlock({ track: false, lines: [pts(5)] }), null);
+    assert.equal(courseBlock({ track: true, lines: [pts(5)] }), 'track');
+    assert.equal(courseBlock({ track: true, lines: [pts(5), pts(3)] }), 'track');
+    assert.equal(courseBlock({ track: false, lines: [pts(5), pts(3)] }), 'lines');
+    assert.equal(courseBlock({ track: false, lines: [pts(COURSE_MAX_POINTS + 1)] }), 'points');
 });

@@ -10,6 +10,15 @@ export const ROUTE_KEY = 'fastmap.route.v1';
 
 export const NO_ROUTE = Object.freeze({ name: '', lines: [], track: false, waypoints: [] });
 
+// The route after a finished drawing (map.js shape tools): `mode` 'draw' is a
+// new route named `defaultName`, or with `adding` one more line on the
+// route there is; 'edit' changes the lines and keeps the rest
+export function routeAfterDrawing(route, lines, { mode, adding, defaultName }) {
+    if (mode === 'edit') return { ...route, lines };
+    if (adding && route.lines.length) return { ...route, lines: [...route.lines, ...lines] };
+    return { name: defaultName, lines };
+}
+
 // Planar length in metres (EPSG:3067 is metric, exact enough for a hike)
 export function routeLengthM(lines) {
     let m = 0;
