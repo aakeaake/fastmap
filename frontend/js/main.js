@@ -24,10 +24,10 @@ import { LANGS, translate as translateIn } from './strings.js';
 import { keptExtras, routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
 import { extend } from 'ol/extent.js';
 import { buildPayload, readRouteFeatures } from './payload.js';
-import { COURSE_MAX_POINTS, courseable, effectiveLook } from './course.js';
+import { COURSE_MAX_POINTS, courseBlock, courseable, effectiveLook } from './course.js';
 import {
-    NO_ROUTE, ROUTE_KEY, formatKm, newRouteId, routeKey, routeLengthM, sanitizeSavedRoute, serializeRoute, simplifyTrack,
-    toGpx,
+    NO_ROUTE, ROUTE_KEY, formatKm, newRouteId, routeAfterDrawing, routeKey, routeLengthM, sanitizeSavedRoute,
+    serializeRoute, simplifyTrack, toGpx,
 } from './route.js';
 import {
     DEFAULT_STYLE, ROUTE_STYLE_KEY, lookWidthMm, parseWidthMm, rgba, sanitizeRouteStyle, screenWidthPx,
@@ -905,6 +905,7 @@ function renderRoute() {
     setButton(el('gpxBtn'), 'upload', t('gpx.load'));
     setButton(el('drawBtn'), 'route', t('gpx.draw'));
     setButton(el('editRouteBtn'), 'pen', t('gpx.edit'));
+    setButton(el('addLineBtn'), 'plus', t('gpx.addLine'));
     setButton(el('gpxDownloadBtn'), 'download', t('gpx.download'));
     el('gpxInfo').textContent = has ? formatKm(routeLengthM(lines), locale()) : '';   // the name is in the field above
     el('routeLineText').textContent = has ? routeInfo(lines) : '';
@@ -947,6 +948,7 @@ const clearRoute = () => setRoute(NO_ROUTE);
 // dragging and double-click-to-centre pause while it is open. One tool is
 // open at a time.
 let toolShape = [];   // route: lines; area: one ring
+let addingLine = false;   // the route drawing is one more line (Add line)
 const anyTool = () => routeTools.active() || areaTools.active();
 const openTool = () => (areaTools.active() ? areaTools : routeTools);
 
@@ -965,7 +967,8 @@ function renderRouteBar() {
         el('routeFinish').disabled = mode === 'draw' && toolShape.length < 3;
     } else {
         const km = formatKm(routeLengthM(toolShape), locale());
-        el('routeStatus').textContent = t(mode === 'draw' ? 'gpx.drawing' : 'gpx.editing', { km });
+        const status = mode !== 'draw' ? 'gpx.editing' : addingLine ? 'gpx.addingLine' : 'gpx.drawing';
+        el('routeStatus').textContent = t(status, { km });
         el('routeFinish').disabled = mode === 'draw' && !(toolShape[0]?.length >= 2);
     }
     el('routeUndo').hidden = mode !== 'draw';
@@ -990,11 +993,12 @@ function toolModeChanged() {
 
 const routeTools = createRouteTools(map, gpxLayer, {
     onChange: lines => { toolShape = lines; renderRouteBar(); },
-    // A drawn route has no waypoints; an edited one keeps its name, waypoints
-    // and whether it is a track
+    // A drawn route has no waypoints; an edited one, or one with a line
+    // added, keeps its name, waypoints and whether it is a track
     onDone: (mode, lines) => {
-        setRoute(mode === 'draw' ? { name: t('gpx.myRoute'), lines } : { ...route, lines });
-        if (mode === 'draw') track('route-drawn');
+        const adding = addingLine && route.lines.length > 0;
+        setRoute(routeAfterDrawing(route, lines, { mode, adding, defaultName: t('gpx.myRoute') }));
+        if (mode === 'draw' && !adding) track('route-drawn');
     },
     onModeChange: toolModeChanged,
     sketchColor: () => routeStyle.color,
@@ -1014,9 +1018,15 @@ function showMapForRoute() {
 }
 // The card makes way for the map while drawing or editing
 el('drawBtn').addEventListener('click', () => {
+    addingLine = false;
+    areaTools.cancel(); routeCard.close({ focus: false }); showMapForRoute(); routeTools.startDraw();
+});
+el('addLineBtn').addEventListener('click', () => {
+    addingLine = true;
     areaTools.cancel(); routeCard.close({ focus: false }); showMapForRoute(); routeTools.startDraw();
 });
 el('editRouteBtn').addEventListener('click', () => {
+    addingLine = false;
     areaTools.cancel(); routeCard.close({ focus: false }); showMapForRoute(); routeTools.startEdit();
 });
 el('routeUndo').addEventListener('click', () => openTool().removeLast());
@@ -1086,8 +1096,9 @@ function renderLook() {
     el(ok && routeStyle.look === 'course' ? 'gpxLookCourse' : 'gpxLookLine').checked = true;
     const note = el('gpxLookNote');
     note.hidden = ok;
-    note.textContent = ok ? '' : route.track
-        ? t('gpx.courseTrack') : t('gpx.courseTooMany', { max: COURSE_MAX_POINTS });
+    const why = route.lines.length ? courseBlock(route) : null;
+    note.textContent = why === 'track' ? t('gpx.courseTrack') : why === 'lines' ? t('gpx.courseLines')
+        : why === 'points' ? t('gpx.courseTooMany', { max: COURSE_MAX_POINTS }) : '';
     const look = shownLook();
     applyRouteLook(look);
     if (document.activeElement !== el('gpxWidth')) writeWidthField(look);

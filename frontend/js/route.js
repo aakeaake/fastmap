@@ -14,6 +14,16 @@ export const NO_ROUTE = Object.freeze({ id: '', name: '', lines: [], track: fals
 // An id for a new route (unique enough within one browser)
 export const newRouteId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+// The route after a finished drawing (map.js shape tools): `mode` 'draw' is a
+// new route named `defaultName` (no id yet), or with `adding` one more line
+// on the route there is; 'edit' changes the lines. Both keep the rest,
+// the id too.
+export function routeAfterDrawing(route, lines, { mode, adding, defaultName }) {
+    if (mode === 'edit') return { ...route, lines };
+    if (adding && route.lines.length) return { ...route, lines: [...route.lines, ...lines] };
+    return { name: defaultName, lines };
+}
+
 // Planar length in metres (EPSG:3067 is metric, exact enough for a hike)
 export function routeLengthM(lines) {
     let m = 0;

@@ -5,6 +5,9 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 ## Unreleased
 
 ### Added
+- Route tool: Add line draws one more line onto the route — a shortcut
+  or plan B, C… — in the same look. The Route tab's maps cover every line;
+  the course look needs a route of one line.
 - The info popup says that FastMap collects anonymous usage statistics,
   when they are on.
 - Usage statistics with Umami, off unless `UMAMI_WEBSITE_ID` is set: page
