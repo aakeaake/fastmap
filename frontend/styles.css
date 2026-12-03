@@ -291,6 +291,11 @@ button { font: inherit; color: inherit; }
 .dl-row { display: flex; gap: 8px; }
 .dl-row select { flex: 0 0 96px; height: 36px !important; }
 .dl-row .btn { flex: 1; white-space: nowrap; }
+.overview { margin-bottom: 10px; }
+.overview .row > div { flex: 1; min-width: 0; }
+.pane .overview label.check { margin: 0; min-height: 28px; }
+.pane .overview #overviewOptions label.check { margin-top: 6px; }
+.overview .cover-count { margin-top: 4px; }
 
 /* --- Undo message: beside the open panes --------------------------- */
 .toast {
@@ -592,6 +597,8 @@ body:has(#routeCard:not([hidden])) #routeToolLink { display: none; }
     #sheetSummary .sum-base { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     #sheetSummary .sum-rest { flex: none; white-space: pre; }
     #panel[data-sheet="peek"] .sheet-body { visibility: hidden; }
+    /* Peek is the download button only; the overview options show above it once opened */
+    #panel[data-sheet="peek"] .download .overview { display: none; }
     /* The route card in the sheet's place: the mode panel hides meanwhile */
     #panel[data-card] #modeTabs, #panel[data-card] #sheetBody, #panel[data-card] .download { display: none; }
     #panel .route-card {

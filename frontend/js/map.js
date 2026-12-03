@@ -31,7 +31,8 @@ import { previewTileLayer } from './layer.js';
 import { DEFAULT_STYLE, rgba, screenWidthPx } from './route-style.js';
 import { SCREEN, courseLegs, finishOuterRadius, numberDirection, startTriangle } from './course.js';
 import {
-    ACTIVE_COLOR, CASING, DEF_CENTER, LOCKED_COLOR, MAX_EXTENT, PROJ, PROJ_DEF, RESOLUTIONS, TILE_ORIGIN,
+    ACTIVE_COLOR, CASING, DEF_CENTER, LOCKED_COLOR, MAX_EXTENT, OVERVIEW_COLOR, PROJ, PROJ_DEF, RESOLUTIONS,
+    TILE_ORIGIN,
 } from './constants.js';
 
 proj4.defs(PROJ, PROJ_DEF);
@@ -60,6 +61,17 @@ const LOCKED_STYLE = [
     }),
     new Style({ stroke: new Stroke({ color: LOCKED_COLOR, width: 2, lineDash: [7, 5] }) }),
 ];
+const OVERVIEW_STYLE = [
+    new Style({ stroke: new Stroke({ color: CASING, width: 5 }) }),
+    new Style({ stroke: new Stroke({ color: OVERVIEW_COLOR, width: 2, lineDash: [8, 6] }) }),
+];
+
+// The overview pages' rectangles ([minx, miny, maxx, maxy] each) for the preview
+export function pageFeatures(extents) {
+    return extents.map(([minx, miny, maxx, maxy]) => new Feature(new Polygon([[
+        [minx, miny], [maxx, miny], [maxx, maxy], [minx, maxy], [minx, miny],
+    ]])));
+}
 
 function labelStyle(text, color) {
     return new Style({
@@ -196,6 +208,8 @@ export function createMap(target, { isActive }) {
             fill: new Fill({ color: 'rgba(224, 112, 0, 0.08)' }),
         }),
     });
+    // The overview page(s): not draggable, under the sheets
+    const overviewLayer = new VectorLayer({ source: new VectorSource(), style: OVERVIEW_STYLE });
     const lockedLayer = new VectorLayer({ source: new VectorSource(), style: styleFor });
     const activeLayer = new VectorLayer({ source: new VectorSource(), style: styleFor });
     // North up always: the PDFs are north-up, so the map never rotates
@@ -204,12 +218,12 @@ export function createMap(target, { isActive }) {
     });
     const map = new Map({
         target,
-        layers: [baseLayer, areaLayer, gpxLayer, waypointLayer, lockedLayer, activeLayer],
+        layers: [baseLayer, areaLayer, gpxLayer, waypointLayer, overviewLayer, lockedLayer, activeLayer],
         view,
         interactions: defaults({ doubleClickZoom: false, altShiftDragRotate: false, pinchRotate: false }),
         controls: defaultControls({ rotate: false }),
     });
-    return { map, view, baseLayer, areaLayer, gpxLayer, waypointLayer, lockedLayer, activeLayer };
+    return { map, view, baseLayer, areaLayer, gpxLayer, waypointLayer, overviewLayer, lockedLayer, activeLayer };
 }
 
 // Drag rectangles on `layer`. Labels ride along; callbacks get the map ids.

@@ -96,7 +96,7 @@ class MapRequest(BaseModel):
     gpx_opacity: float = Field(default=0.6, ge=0.1, le=1.0)
     gpx_look: RouteLook = "line"
     gpx_waypoints: list[Waypoint] = Field(default_factory=list, max_length=500)
-    sheet_frames: list[SheetFrame] = Field(default_factory=list, max_length=25)
+    sheet_frames: list[SheetFrame] = Field(default_factory=list, max_length=30)
 
     @field_validator("gpx_routes")
     @classmethod

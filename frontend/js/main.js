@@ -1,14 +1,14 @@
 // FastMap UI: wires the map, the map list, the panes and PDF downloads.
 import {
-    DEFAULTS, HINT_KEY, STORAGE_KEY, VECTOR_LAYER, VECTOR_SCALES,
+    DEFAULTS, HINT_KEY, OVERVIEW_KEY, STORAGE_KEY, VECTOR_LAYER, VECTOR_SCALES,
 } from './constants.js';
 import { centerToShow, containsExtent, contentMeters, visibleCenter as visibleCenterOf, visibleExtent } from './geometry.js';
 import { applyTranslations, getLang, locale, onLangChange, setLang, t } from './i18n.js';
 import { hydrateIcons, icon, setButton } from './icons.js';
 import { JobError, runJob } from './jobs.js';
 import {
-    addTranslate, areaFeature, createMap, createRouteTools, createShapeTools, featureRing, makeBaseSource, readGpx,
-    routeFeature, routeLayerStyle, toWgs84, waypointFeatures, waypointLayerStyle,
+    addTranslate, areaFeature, createMap, createRouteTools, createShapeTools, featureRing, makeBaseSource, pageFeatures,
+    readGpx, routeFeature, routeLayerStyle, toWgs84, waypointFeatures, waypointLayerStyle,
 } from './map.js';
 import { AREA_KEY, formatKm2, ringAreaM2, sanitizeSavedArea, serializeArea } from './area.js';
 import { ATLAS_MAX, atlasTitle, planAtlas } from './atlas.js';
@@ -23,7 +23,10 @@ import { MAX_BATCH, coverTitle, extraTitle, planCover } from './cover.js';
 import { LANGS, translate as translateIn } from './strings.js';
 import { keptExtras, routeChanged, sanitizeSetSettings, settingsChanged } from './modes.js';
 import { extend } from 'ol/extent.js';
-import { buildPayload, readRouteFeatures } from './payload.js';
+import { bboxOf, buildPayload, readRouteFeatures } from './payload.js';
+import {
+    OVERVIEW_DEFAULTS, OVERVIEW_SCALES, frameLabel, overviewPaper, overviewPayloads, planOverview, sanitizeOverview,
+} from './overview.js';
 import { COURSE_MAX_POINTS, courseBlock, courseable, effectiveLook } from './course.js';
 import {
     NO_ROUTE, ROUTE_KEY, formatKm, newRouteId, routeAfterDrawing, routeKey, routeLengthM, sanitizeSavedRoute,
@@ -47,8 +50,12 @@ const el = id => document.getElementById(id);
 hydrateIcons();
 applyTranslations();
 
-const { map, view, baseLayer, areaLayer, gpxLayer, waypointLayer, lockedLayer, activeLayer } =
+const { map, view, baseLayer, areaLayer, gpxLayer, waypointLayer, overviewLayer, lockedLayer, activeLayer } =
     createMap('map', { isActive: id => id === active()?.id });
+
+// The overview settings (Download section); planned only once the page is set up
+let overview = { ...OVERVIEW_DEFAULTS };
+let overviewReady = false;
 
 const generatingIds = new Set();
 let downloadAllBusy = false;      // Download all is running
@@ -460,9 +467,7 @@ function renderList() {
         rest.textContent = ` · ${summaryOf(cur)}`;
         summary.append(b, rest);
     }
-    const count = modeMaps().length;
-    el('downloadAllBtn').textContent = count > 1 ? t('download.allCount', { count }) : t('download.one');
-    if (!downloadAllBusy) el('downloadAllBtn').disabled = count === 0;
+    renderOverview();
     refreshLabels();
 }
 
@@ -940,6 +945,7 @@ function setRoute(next) {
     el('routeName').value = route.name;
     saveRoute();
     renderRoute();
+    renderOverview();
 }
 
 const clearRoute = () => setRoute(NO_ROUTE);
@@ -1057,6 +1063,7 @@ function setRouteStyle(patch, { save = true } = {}) {
     try { localStorage.setItem(ROUTE_STYLE_KEY, JSON.stringify(routeStyle)); } catch { /* ignore */ }
     saveRoute();   // the route also keeps its show choice (older versions read it)
     renderCover();
+    renderOverview();
 }
 
 // The look the card shows and the map draws: the route's look (line when it
@@ -1169,6 +1176,7 @@ function renderArea() {
     setButton(el('areaRemoveBtn'), 'x', t('atlas.remove'));
     el('areaInfo').textContent = ring ? `${areaLabel()} · ${formatKm2(ringAreaM2(ring), locale())}` : '';
     renderAtlas();
+    renderOverview();
 }
 
 // Replace the area (null = no area)
@@ -1582,15 +1590,108 @@ function setDownloadAllBusy(busy) {
     rail.innerHTML = icon(busy ? 'loader' : 'download');
 }
 
+// --- Overview page ---------------------------------------------------------------------
+// An optional small-scale page (or a few) printed before the sheets in
+// Download all: everything the mode's sheets cover, with their frames.
+
+// The plan for the current mode ({ plan, paperSize }; plan null when it is too
+// large), or null while the overview is off
+function overviewPlan() {
+    if (!overviewReady || !overview.on) return null;
+    const maps = modeMaps();
+    const paperSize = overviewPaper(overview.paper, maps.map(e => e.paperSize));
+    const plan = planOverview({
+        rects: maps.map(entryExtent),
+        lines: state.mode === 'route' && routeStyle.show ? route.lines : [],
+        ring: state.mode === 'atlas' ? areaRing() : null,
+        paperSize,
+        margin: state.margin,
+        scale: overview.scale,
+    });
+    return { plan, paperSize };
+}
+
+// The overview's title: "Overview", or "<route or area name> – overview"
+function overviewName() {
+    const word = t('overview.title');
+    if (state.mode === 'route') return `${routeLabel()} – ${word.toLocaleLowerCase(locale())}`;
+    if (state.mode === 'atlas') return `${areaLabel()} – ${word.toLocaleLowerCase(locale())}`;
+    return word;
+}
+
+// The preview frames, the summary line and the Download all count
+function renderOverview() {
+    const sheets = modeMaps().length;
+    const planned = overviewPlan();
+    const plan = planned?.plan ?? null;
+    const source = overviewLayer.getSource();
+    source.clear();
+    if (plan) source.addFeatures(pageFeatures(plan.pages.map(p => p.extent)));
+    el('overviewOptions').hidden = !overview.on;
+    const summary = el('overviewSummary');
+    const tooLarge = !!planned && !plan && sheets > 0;
+    summary.classList.toggle('warn', tooLarge);
+    if (tooLarge) summary.textContent = t('overview.tooLarge');
+    else if (plan) {
+        const n = plan.pages.length;
+        summary.textContent = t(n === 1 ? 'overview.onePage' : 'overview.pages',
+            { count: n, scale: `1:${formatNumber(plan.scale, locale())}` });
+    } else summary.textContent = '';
+    const count = sheets + (plan?.pages.length ?? 0);
+    el('downloadAllBtn').textContent = count > 1 ? t('download.allCount', { count }) : t('download.one');
+    if (!downloadAllBusy) el('downloadAllBtn').disabled = sheets === 0;
+}
+
+// The scale choices, labelled with the language's digit grouping
+function formatOverviewScales() {
+    const select = el('overviewScale');
+    select.replaceChildren(new Option(t('overview.scaleAuto'), 'auto'),
+        ...OVERVIEW_SCALES.map(n => new Option(`1:${formatNumber(n, locale())}`, n)));
+    select.value = String(overview.scale);
+}
+
+function writeOverviewForm() {
+    el('overviewOn').checked = overview.on;
+    el('overviewScale').value = String(overview.scale);
+    el('overviewPaper').value = overview.paper;
+    el('overviewFrames').checked = overview.frames;
+}
+
+function overviewChanged() {
+    const scale = el('overviewScale').value;
+    overview = sanitizeOverview({
+        on: el('overviewOn').checked,
+        scale: scale === 'auto' ? 'auto' : Number(scale),
+        paper: el('overviewPaper').value,
+        frames: el('overviewFrames').checked,
+    });
+    try { localStorage.setItem(OVERVIEW_KEY, JSON.stringify(overview)); } catch { /* ignore */ }
+    renderOverview();
+}
+for (const id of ['overviewOn', 'overviewScale', 'overviewPaper', 'overviewFrames']) {
+    el(id).addEventListener('change', overviewChanged);
+}
+
 el('downloadAllBtn').addEventListener('click', async () => {
     const maps = modeMaps();
     if (!maps.length) return;
     setDownloadAllBusy(true);
     const shared = sharedSettings();
-    const payloads = maps.map(e => buildPayload(e, entryExtent(e), shared));
+    const sheetPayloads = maps.map(e => buildPayload(e, entryExtent(e), shared));
+    const planned = overviewPlan();
+    const plan = planned?.plan;
+    const frames = overview.frames
+        ? maps.map((e, i) => ({ bbox: bboxOf(entryExtent(e)), label: frameLabel(state.mode, e.title, i) }))
+        : [];
+    const overviewPages = plan
+        ? overviewPayloads(plan, { paperSize: planned.paperSize, margin: state.margin, name: overviewName(), frames, shared })
+        : [];
     const format = el('batchFormat').value;
-    await trackJob('/generate-maps-batch-async', { output: format, maps: payloads }, 'result-batch',
-        { kind: 'all', mode: state.mode, format, payloads });
+    await trackJob('/generate-maps-batch-async', { output: format, maps: [...overviewPages, ...sheetPayloads] },
+        'result-batch', {
+            kind: 'all', mode: state.mode, format, payloads: sheetPayloads,
+            overview: plan ? { pages: plan.pages.length, scale: plan.scale } : undefined,
+        });
     setDownloadAllBusy(false);
 });
 
@@ -1630,10 +1731,15 @@ function renderScriptText() {
     writeStyleForm();
     langMenu.sync();
     renderModeUi();
+    formatOverviewScales();
     renderList();
 }
 
 onLangChange(renderScriptText);
+// Saved overview settings from an earlier visit; junk is ignored
+try { overview = sanitizeOverview(JSON.parse(localStorage.getItem(OVERVIEW_KEY))); } catch { /* ignore */ }
+overviewReady = true;
+writeOverviewForm();
 renderScriptText();
 updateCoveredLeft();
 fitModeIfHidden(0);

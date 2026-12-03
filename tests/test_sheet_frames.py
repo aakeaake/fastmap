@@ -76,9 +76,13 @@ def test_sheet_frame_label_too_long_is_rejected():
         MapRequest(**_MAP, sheet_frames=[_frame(0, 0, 1, 1, "x" * 13)])
 
 
-def test_more_than_25_sheet_frames_is_rejected():
+def test_30_sheet_frames_are_accepted():
+    assert len(MapRequest(**_MAP, sheet_frames=[_frame(0, 0, 1, 1, "A1")] * 30).sheet_frames) == 30
+
+
+def test_more_than_30_sheet_frames_is_rejected():
     with pytest.raises(ValidationError):
-        MapRequest(**_MAP, sheet_frames=[_frame(0, 0, 1, 1, "A1")] * 26)
+        MapRequest(**_MAP, sheet_frames=[_frame(0, 0, 1, 1, "A1")] * 31)
 
 
 def test_batch_of_30_is_accepted():

@@ -338,6 +338,27 @@
     </div>
 
     <section class="section download" aria-label="Download" data-i18n-attr="aria-label:download.section">
+        <div class="overview">
+            <label class="check"><input id="overviewOn" type="checkbox"> <span data-i18n="overview.on">Overview page</span></label>
+            <div id="overviewOptions" hidden>
+                <div class="row">
+                    <div>
+                        <label for="overviewScale" data-i18n="overview.scale">Overview scale</label>
+                        <select id="overviewScale"></select>
+                    </div>
+                    <div>
+                        <label for="overviewPaper" data-i18n="overview.paper">Overview paper</label>
+                        <select id="overviewPaper">
+                            <option value="same" selected data-i18n="overview.paperSame">Same as maps</option>
+                            <option value="A4">A4</option>
+                            <option value="A3">A3</option>
+                        </select>
+                    </div>
+                </div>
+                <label class="check"><input id="overviewFrames" type="checkbox" checked> <span data-i18n="overview.frames">Show sheet layout</span></label>
+                <p id="overviewSummary" class="section-note cover-count" aria-live="polite"></p>
+            </div>
+        </div>
         <div class="dl-row">
             <label for="batchFormat" class="visually-hidden" data-i18n="download.format">File format</label>
             <select id="batchFormat">
@@ -479,6 +500,7 @@
                 <li data-i18n="info.print.title">Title: an optional name printed on the map.</li>
                 <li data-i18n="info.print.vector">Vector map (beta): sharper lines and text, at 1:25 000 and 1:50 000.</li>
                 <li data-i18n="info.print.advanced">Advanced: page margin and print precision (DPI and map level).</li>
+                <li data-i18n="info.print.overview">Overview: an optional first page at 1:100 000–1:250 000 showing where every sheet lies.</li>
                 <li data-i18n="info.print.magnetic">Compass: every map gives the total correction from grid north to magnetic north (KOK) in its footer. Magnetic north lines can be added beside the grid.</li>
             </ul>
         </details>
