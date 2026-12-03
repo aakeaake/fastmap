@@ -25,7 +25,8 @@ import { keptExtras, routeChanged, sanitizeSetSettings, settingsChanged } from '
 import { extend } from 'ol/extent.js';
 import { bboxOf, buildPayload, readRouteFeatures } from './payload.js';
 import {
-    OVERVIEW_DEFAULTS, OVERVIEW_SCALES, frameLabel, overviewPaper, overviewPayloads, planOverview, sanitizeOverview,
+    BATCH_LIMIT, OVERVIEW_DEFAULTS, OVERVIEW_SCALES, frameLabel, overviewPaper, overviewPayloads, planOverview,
+    sanitizeOverview, tooLargeText,
 } from './overview.js';
 import { COURSE_MAX_POINTS, courseBlock, courseable, effectiveLook } from './course.js';
 import {
@@ -1607,6 +1608,7 @@ function overviewPlan() {
         paperSize,
         margin: state.margin,
         scale: overview.scale,
+        maxPages: BATCH_LIMIT - maps.length,   // Maps mode has no sheet limit of its own
     });
     return { plan, paperSize };
 }
@@ -1631,7 +1633,10 @@ function renderOverview() {
     const summary = el('overviewSummary');
     const tooLarge = !!planned && !plan && sheets > 0;
     summary.classList.toggle('warn', tooLarge);
-    if (tooLarge) summary.textContent = t('overview.tooLarge');
+    if (tooLarge) {
+        const { key, params } = tooLargeText(overview.scale);
+        summary.textContent = t(key, params.scale ? { scale: `1:${formatNumber(params.scale, locale())}` } : {});
+    }
     else if (plan) {
         const n = plan.pages.length;
         summary.textContent = t(n === 1 ? 'overview.onePage' : 'overview.pages',

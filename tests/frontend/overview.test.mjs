@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    OVERVIEW_DEFAULTS, OVERVIEW_MAX, frameLabel, overviewPaper, overviewPayloads, planOverview, sanitizeOverview,
+    OVERVIEW_DEFAULTS, OVERVIEW_MAX, frameLabel, overviewPaper, overviewPayloads, planOverview, sanitizeOverview, tooLargeText,
 } from '../../frontend/js/overview.js';
 
 const A4 = { paperSize: 'A4', margin: 7 };
@@ -161,4 +161,25 @@ test('overviewPayloads: one page has no page label; no frames, no field', () => 
     const [p] = overviewPayloads(plan, { paperSize: 'A4', margin: 7, name: 'Overview', frames: [], shared: SHARED });
     assert.equal(p.title, 'Overview');
     assert.equal('sheet_frames' in p, false);
+});
+
+test('maxPages caps the pages, so sheets + overview fit in one batch', () => {
+    const rects = [[380000, 6670000, 383000, 6674000], [412000, 6670000, 415000, 6674000]];   // 2 pages at 1:100 000
+    assert.equal(planOverview({ rects, ...A4, scale: 100000, maxPages: 1 }), null);
+    assert.equal(planOverview({ rects, ...A4, scale: 'auto', maxPages: 1 }).pages.length, 1);
+    assert.equal(planOverview({ rects, ...A4, scale: 'auto', maxPages: 0 }), null);
+});
+
+test('tooLargeText names the scale that was tried', () => {
+    assert.deepEqual(tooLargeText('auto'), { key: 'overview.tooLarge', params: {} });
+    assert.deepEqual(tooLargeText(100000), { key: 'overview.tooLargeAt', params: { scale: 100000 } });
+});
+
+test('a very long track plans without stack overflow, in reasonable time', () => {
+    const n = 200000;
+    const line = Array.from({ length: n }, (_, i) => [380000 + (i % 2000) * 5, 6670000 + Math.floor(i / 2000) * 5]);
+    const t0 = Date.now();
+    const plan = planOverview({ rects: [[380000, 6670000, 383000, 6674000]], lines: [line], ...A4, scale: 'auto' });
+    assert.ok(plan);
+    assert.ok(Date.now() - t0 < 5000, `${Date.now() - t0} ms`);
 });
