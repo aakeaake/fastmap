@@ -48,6 +48,7 @@ from fastmap.services.print_layout import (
     oriented_page_mm,
 )
 from fastmap.services.route_draw import draw_route
+from fastmap.services.sheet_frames import draw_sheet_frames
 from fastmap.vector import VECTOR_SCALES, render_vector_map
 from fastmap.vector.draw import MapFrame
 
@@ -348,7 +349,7 @@ def _vector_drawer(extent: Extent, scale: int) -> MapDrawer:
 
 @dataclass(frozen=True)
 class PageOptions:
-    """Overlay options of one page: grid, GPX route and magnetic north lines."""
+    """Overlay options of one page: grid, GPX route, magnetic north lines, sheet frames."""
 
     grid_mode: str = "off"
     grid_spacing_m: int = 1000
@@ -360,6 +361,7 @@ class PageOptions:
     gpx_waypoints: list = field(default_factory=list)
     magnetic_north: bool = False
     magnetic_spacing_m: int = 1000
+    sheet_frames: list = field(default_factory=list)
 
     @classmethod
     def from_kwargs(cls, kwargs: Mapping) -> PageOptions:
@@ -369,7 +371,7 @@ class PageOptions:
         request field. ``None`` routes/waypoints mean none.
         """
         picked = {f.name: kwargs[f.name] for f in fields(cls) if f.name in kwargs}
-        for key in ("gpx_routes", "gpx_waypoints"):
+        for key in ("gpx_routes", "gpx_waypoints", "sheet_frames"):
             if picked.get(key, []) is None:
                 picked[key] = []
         return cls(**picked)
@@ -430,6 +432,9 @@ def _draw_page(
         _draw_magnetic_lines(
             c, extent, x0, y0, w, h, angle_deg=angle, spacing_m=options.magnetic_spacing_m
         )
+
+    # optional detailed sheets' frames (overview pages), under the route
+    draw_sheet_frames(c, extent, x0, y0, w, h, options.sheet_frames)
 
     # optional GPX route (line or course) and waypoints
     draw_route(

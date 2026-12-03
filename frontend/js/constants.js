@@ -46,6 +46,7 @@ export const STORAGE_KEY = 'fastmap.maps.v1';
 export const HINT_KEY = 'fastmap.hintHidden';
 export const INFO_KEY = 'fastmap.infoSeen';
 export const UI_KEY = 'fastmap.ui.v1';
+export const OVERVIEW_KEY = 'fastmap.overview.v1';
 
 // --- Rectangle colours --------------------------------------------------------
 // The topographic map is full of red roads, pink built-up areas and grey
@@ -55,3 +56,5 @@ export const UI_KEY = 'fastmap.ui.v1';
 export const ACTIVE_COLOR = '#0050e6';
 export const LOCKED_COLOR = '#1d2329';
 export const CASING = 'rgba(255, 255, 255, 0.95)';
+// The overview page(s) on the preview: dashed purple, apart from both sheet colours
+export const OVERVIEW_COLOR = '#7b3fb5';

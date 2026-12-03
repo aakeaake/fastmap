@@ -5,6 +5,12 @@ All notable changes to FastMap. Versions are tagged `vX.Y.Z` on `main`.
 ## Unreleased
 
 ### Added
+- Overview page: Download all can start with an overview map at
+  1:100 000–1:250 000 of everything the mode's sheets cover, with each
+  sheet's frame and label and the route. Auto takes the fewest pages (up to
+  5), then the most detailed scale; a scale can also be picked. It has its own
+  paper size (same as the maps, A4 or A3). The preview shows the overview
+  page as a dashed purple frame. Batches take up to 30 maps.
 - Route tool: Add line draws one more line onto the route — a shortcut
   or plan B, C… — in the same look. The Route tab's maps cover every line;
   the course look needs a route of one line.

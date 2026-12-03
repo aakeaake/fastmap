@@ -25,7 +25,7 @@ export function atlasLabel(row, col) {
 
 // Does the segment a–b touch the closed rectangle [x0, y0, x1, y1]?
 // (Liang–Barsky clipping)
-function segmentHitsRect([ax, ay], [bx, by], [x0, y0, x1, y1]) {
+export function segmentHitsRect([ax, ay], [bx, by], [x0, y0, x1, y1]) {
     let t0 = 0;
     let t1 = 1;
     const dx = bx - ax;
@@ -43,7 +43,7 @@ function segmentHitsRect([ax, ay], [bx, by], [x0, y0, x1, y1]) {
 }
 
 // Even-odd point in polygon, over the given edges
-function inside(edges, [x, y]) {
+export function insideRing(edges, [x, y]) {
     let odd = false;
     for (const [[xi, yi], [xj, yj]] of edges) {
         if ((yi > y) !== (yj > y) && x < xj + (y - yj) * (xi - xj) / (yi - yj)) odd = !odd;
@@ -93,7 +93,7 @@ export function layoutAtlas(ring, { size: [w, h], overlapM, maxCells = Infinity 
             // Either an edge touches the share, or the share is wholly
             // inside or outside the area: its centre tells which
             const hit = band.some(([a, b]) => segmentHitsRect(a, b, share))
-                || inside(band, [(share[0] + share[2]) / 2, (share[1] + share[3]) / 2]);
+                || insideRing(band, [(share[0] + share[2]) / 2, (share[1] + share[3]) / 2]);
             if (hit) sheets.push({ center: center(r, c), label: atlasLabel(r, c) });
         }
     }

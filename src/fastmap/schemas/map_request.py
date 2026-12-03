@@ -50,6 +50,15 @@ class Waypoint(BaseModel):
     name: str = Field(default="", max_length=40)
 
 
+class SheetFrame(BaseModel):
+    """A detailed sheet's frame drawn on an overview page, with its label."""
+
+    model_config = _FINITE
+
+    bbox: BBox
+    label: str = Field(default="", max_length=12)
+
+
 class MapRequest(BaseModel):
     """Map generation request.
 
@@ -87,6 +96,7 @@ class MapRequest(BaseModel):
     gpx_opacity: float = Field(default=0.6, ge=0.1, le=1.0)
     gpx_look: RouteLook = "line"
     gpx_waypoints: list[Waypoint] = Field(default_factory=list, max_length=500)
+    sheet_frames: list[SheetFrame] = Field(default_factory=list, max_length=30)
 
     @field_validator("gpx_routes")
     @classmethod
@@ -158,5 +168,5 @@ class BatchMapRequest(BaseModel):
     may mix paper sizes/orientations) or a ZIP of individual PDFs.
     """
 
-    maps: list[MapRequest] = Field(min_length=1, max_length=25)
+    maps: list[MapRequest] = Field(min_length=1, max_length=30)
     output: Literal["pdf", "zip"] = "pdf"

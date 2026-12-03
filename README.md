@@ -142,7 +142,8 @@ adds these events:
   `scale`, `paper`, `orientation`, `layer`, `grid`, `magnetic`, `route`,
   `look`, `waypoints`, `title` (whether there is one), `seconds`, and
   `region`, the map centre rounded to a 10 km grid. For "Download all" each
-  setting lists the distinct values of its maps.
+  setting lists the distinct values of its maps; `overview` (pages, 0 without
+  one) and `overviewScale` describe the overview page.
 * `pdf-failed` — `kind`, `mode`, `reason` (busy / status / download / render /
   network).
 * `gpx-import` (track or route, with waypoints or not) and `route-drawn`.
@@ -193,6 +194,14 @@ again.
   longer match the sheets, the button becomes **Update maps** / **Update
   atlas**. Both hold at most 25 maps; **Undo** brings the previous sheets
   back.
+* **Overview page** (above Download, every mode): Download all starts with
+  a small-scale overview of everything the mode's sheets cover — the route in
+  Route mode, the area in Atlas mode — with each sheet's frame and label
+  (`A1`, `3`, or the list number in Maps mode; *Show sheet layout*). Scale
+  **Auto** takes the fewest pages (at most 5), then the most detailed of
+  1:100 000 / 150 000 / 200 000 / 250 000; or pick one of those. Its paper is
+  the maps' own (the largest, in Maps mode) or A4 / A3. Printed with the raster
+  topographic map; the preview shows its page(s) as purple dashed frames.
 * **Advanced** (bottom of the pane, every mode): the page **margin** (one for
   all maps), print **DPI** and **map level**.
 * **Download** at the bottom of the pane: the list's ↓ button downloads one
@@ -245,7 +254,7 @@ curl -X POST http://127.0.0.1:8000/generate-map \
       }' \
   -o map.pdf
 
-# Batch: up to 25 maps as one multi-page PDF ("output":"pdf", default)
+# Batch: up to 30 maps as one multi-page PDF ("output":"pdf", default)
 # or a ZIP of individual files ("output":"zip")
 curl -X POST http://127.0.0.1:8000/generate-maps-batch \
   -H 'Content-Type: application/json' \
@@ -273,7 +282,10 @@ given per map. Optional fields: `dpi` (default 300), `margin_mm` (default 7),
 `gpx_look` (`"line"` / `"course"`, default `"line"`; a course needs one line
 of 2–100 points),
 `gpx_waypoints` (up to 500 `{x, y, name}` in EPSG:3067, names up to 40
-characters). See `/docs` for the interactive schema.
+characters),
+`sheet_frames` (up to 30 `{bbox, label}`: other sheets' frames drawn on the
+page with their labels, up to 12 characters — what the overview page uses).
+See `/docs` for the interactive schema.
 
 ## Translations
 
