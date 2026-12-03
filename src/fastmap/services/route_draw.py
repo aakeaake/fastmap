@@ -34,7 +34,7 @@ _NUMBER_FONT = "Helvetica-Bold"
 _NAME_FONT = "Helvetica"
 
 
-def _halo_text(c: canvas.Canvas, x: float, y: float, text: str, *, centred: bool) -> None:
+def halo_text(c: canvas.Canvas, x: float, y: float, text: str, *, centred: bool) -> None:
     """Text with a thin white halo under it, in the current fill colour."""
     draw = c.drawCentredString if centred else c.drawString
     c.saveState()
@@ -86,7 +86,7 @@ def _draw_course(c: canvas.Canvas, pts: list[tuple[float, float]], width: float)
         c.circle(x, y, CONTROL_D_MM / 2 * mm, stroke=1, fill=0)
         dx, dy = number_direction(pts[k - 1], pts[k], pts[k + 1])
         # drawCentredString centres horizontally; drop the baseline to centre vertically
-        _halo_text(c, x + dx * offset, y + dy * offset - 0.35 * size, str(k), centred=True)
+        halo_text(c, x + dx * offset, y + dy * offset - 0.35 * size, str(k), centred=True)
 
     for x, y in pts:
         _dot(c, x, y, width)
@@ -112,7 +112,7 @@ def _draw_waypoints(
         c.circle(x, y, r, stroke=1, fill=0)
         _dot(c, x, y, width)
         if name:
-            _halo_text(c, x + name_dx, y - 0.35 * size, name, centred=False)
+            halo_text(c, x + name_dx, y - 0.35 * size, name, centred=False)
 
 
 def draw_route(

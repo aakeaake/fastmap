@@ -160,7 +160,7 @@ def test_batch_empty_map_list_is_422():
 
 
 def test_batch_over_limit_is_422():
-    resp = client.post("/generate-maps-batch", json={"maps": [_batch_map(0)] * 26})
+    resp = client.post("/generate-maps-batch", json={"maps": [_batch_map(0)] * 31})
     assert resp.status_code == 422
 
 

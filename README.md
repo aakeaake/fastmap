@@ -245,7 +245,7 @@ curl -X POST http://127.0.0.1:8000/generate-map \
       }' \
   -o map.pdf
 
-# Batch: up to 25 maps as one multi-page PDF ("output":"pdf", default)
+# Batch: up to 30 maps as one multi-page PDF ("output":"pdf", default)
 # or a ZIP of individual files ("output":"zip")
 curl -X POST http://127.0.0.1:8000/generate-maps-batch \
   -H 'Content-Type: application/json' \
@@ -273,7 +273,10 @@ given per map. Optional fields: `dpi` (default 300), `margin_mm` (default 7),
 `gpx_look` (`"line"` / `"course"`, default `"line"`; a course needs one line
 of 2–100 points),
 `gpx_waypoints` (up to 500 `{x, y, name}` in EPSG:3067, names up to 40
-characters). See `/docs` for the interactive schema.
+characters),
+`sheet_frames` (up to 25 `{bbox, label}`: other sheets' frames drawn on the
+page with their labels, up to 12 characters — what the overview page uses).
+See `/docs` for the interactive schema.
 
 ## Translations
 
