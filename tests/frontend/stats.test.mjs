@@ -41,7 +41,17 @@ test('pdfStats for one map', () => {
         title: 'false',
         seconds: 8,
         region: 'E380 N6670',
+        overview: 0,
+        overviewScale: 'none',
     });
+});
+
+test('pdfStats counts the overview pages and their scale', () => {
+    const s = pdfStats([payload()], { kind: 'all', mode: 'route', format: 'pdf', seconds: 3,
+        overview: { pages: 2, scale: 150000 } });
+    assert.equal(s.overview, 2);
+    assert.equal(s.overviewScale, '150000');
+    assert.equal(s.maps, 1);   // the sheets only
 });
 
 test('pdfStats summarises a batch: distinct values, sorted, one event', () => {

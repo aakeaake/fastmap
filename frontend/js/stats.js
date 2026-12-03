@@ -25,7 +25,8 @@ const distinct = values => [...new Set(values.map(String))].sort(byNumber).join(
 
 // One event's properties for the maps in one download (one map, or all of a
 // "Download all" summarised): each setting lists its distinct values.
-export function pdfStats(payloads, { kind, mode, format, seconds }) {
+// `overview` ({ pages, scale }) is the overview printed before the sheets, if any.
+export function pdfStats(payloads, { kind, mode, format, seconds, overview }) {
     const of = pick => distinct(payloads.map(pick));
     const union = payloads.map(p => p.bbox).reduce((a, b) => ({
         minx: Math.min(a.minx, b.minx),
@@ -50,6 +51,8 @@ export function pdfStats(payloads, { kind, mode, format, seconds }) {
         title: of(p => Boolean(p.title)),
         seconds: Math.round(seconds),
         region: region(union),
+        overview: overview?.pages ?? 0,
+        overviewScale: overview ? String(overview.scale) : 'none',
     };
 }
 
